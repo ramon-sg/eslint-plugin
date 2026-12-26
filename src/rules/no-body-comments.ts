@@ -1,12 +1,13 @@
 /** @file Rule `no-body-comments`: comments belong in the function's JSDoc. */
 import type { Rule } from "eslint";
 import type { Comment, Function as FunctionNode } from "estree";
+import { ISSUE_IN_PARENTHESES } from "../scan.js";
 import { commentBlocks, DIRECTIVE_PATTERN, locOf } from "./comments.js";
 
 /** Regular expressions a comment inside a body may start with. */
 const DEFAULT_ALLOW = [
   "^\\s*(POR QUÉ|OJO|NOTA|WHY|NOTE):",
-  "^\\s*TODO\\((#\\d+|[A-Z][A-Z0-9]+-\\d+)\\)",
+  String.raw`^\s*TODO${ISSUE_IN_PARENTHESES}`,
   "^\\s*(CONCESSION|STUB)\\([^)]*\\)",
 ];
 

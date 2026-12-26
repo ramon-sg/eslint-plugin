@@ -1,7 +1,7 @@
 {
   "name": "@ramon-sg/eslint-plugin",
   "version": "0.1.0",
-  "description": "Lint rules against unexplained shortcuts, for ESLint 9 and Oxlint.",
+  "description": "Lint rules against unexplained shortcuts, for ESLint 9 or 10 and Oxlint.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@stylistic/eslint-plugin": "5.10.0",
-    "eslint": "^9.0.0",
+    "eslint": "^9.0.0 || ^10.0.0",
     "eslint-plugin-jsdoc": "65.4.2",
     "eslint-plugin-sonarjs": "4.2.3"
   }

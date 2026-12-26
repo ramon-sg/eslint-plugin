@@ -20,9 +20,15 @@ const MARKER_TAGGED = /(?<![\w-])(?:TODO|FIXME|HACK|XXX)[:(]/;
 
 const CONCESSION = /CONCESSION\([\w.-]+\)/;
 
-const TODO_ISSUE = /\((?:#\d+|[A-Z][A-Z0-9]+-\d+)\)/;
+/** An issue: `#123`, or the id of another tracker such as `ABC-123`. */
+const ISSUE_ID = String.raw`(?:#\d+|\b[A-Z][A-Z0-9]+-\d+\b)`;
 
-const ISSUE = /#\d+|\b[A-Z][A-Z0-9]+-\d+\b/;
+/** Parentheses with an issue anywhere inside, as in `(ana, #12)`. */
+export const ISSUE_IN_PARENTHESES = String.raw`\([^()]*${ISSUE_ID}[^()]*\)`;
+
+const TODO_ISSUE = new RegExp(ISSUE_IN_PARENTHESES);
+
+const ISSUE = new RegExp(ISSUE_ID);
 
 const DIRECTIVE =
   /^(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|@ts-expect-error|@ts-ignore|noqa|nolint|rubocop:disable)(?!(?!-->)[\w-]|\*(?!\/))/;
@@ -36,12 +42,23 @@ const PLAIN_REASON = /(?:\p{L}[^\p{L}]*){3}/u;
 
 const SLASH_REASON = /\s\/\/\s*\S/;
 
+/** A second `#` followed by three letters or more. */
+const HASH_REASON = /#(?:[^\p{L}]*\p{L}){3}/u;
+
+const HASH_DIRECTIVES = new Set(["noqa", "rubocop:disable"]);
+
 const SKIPPED =
   /(?<![\w$])(?:test|it|describe|suite|context|bench|t)\.(?:(?:skip|todo)\(|skip\.each\s*[(`]|skipIf\()|(?<![\w$.])x(?:it|test|describe)\(/;
 
 const SKIPPED_ALL = new RegExp(SKIPPED.source, "g");
 
 const TITLE_START = /^["'`]/;
+
+/** A number as Kotlin, Rust or JavaScript write it, such as `2` or `1_000usize`. */
+const NUMBER_ARGUMENT = /^\d[\w.]*$/;
+
+/** A lone name, not a literal such as `true`. */
+const NAME_ARGUMENT = /^(?!(?:true|false|null|undefined)$)[A-Za-z_$][\w$]*$/;
 
 /** A whole argument that is a non-empty string, once quoted text is masked. */
 const MASKED_STRING = /^(["'`])_+\1$/;
@@ -106,6 +123,7 @@ function takesTodo(scanned: Scanned): boolean {
 function givesReason(directive: string, rest: string): boolean {
   if (DASH_REASON.test(rest) || ISSUE.test(rest) || CONCESSION.test(rest)) return true;
   if (directive === "nolint") return SLASH_REASON.test(rest);
+  if (HASH_DIRECTIVES.has(directive)) return HASH_REASON.test(rest);
   if (!directive.startsWith("@ts-")) return false;
 
   return COLON_REASON.test(rest) || PLAIN_REASON.test(rest.split("*/")[0]);
@@ -165,6 +183,23 @@ function isConditionalSkip(skip: string, rest: string): boolean {
 }
 
 /**
+ * Tells whether a skip drops elements of a sequence instead of a test, as
+ * `.skip(2)` does. `it` is also the iterator of Kotlin and Rust, so there a
+ * name counts too.
+ * @param skip - The matched skip, such as `it.skip(`.
+ * @param rest - Masked code after it.
+ * @returns `true` if the only argument is a count.
+ */
+function isCount(skip: string, rest: string): boolean {
+  if (!skip.endsWith(".skip(")) return false;
+  const args = argumentsOf(rest);
+
+  if (args?.length !== 1) return false;
+
+  return NUMBER_ARGUMENT.test(args[0]) || (skip === "it.skip(" && NAME_ARGUMENT.test(args[0]));
+}
+
+/**
  * Tells whether the code of a line skips a test and says neither why nor when.
  * @param scanned - The scanned line.
  * @param line - Raw source line, where the explanation may be anywhere.
@@ -172,9 +207,11 @@ function isConditionalSkip(skip: string, rest: string): boolean {
  */
 function takesSkippedTest(scanned: Scanned, line: string): boolean {
   const { code } = scanned;
-  const bare = [...code.matchAll(SKIPPED_ALL)].some(
-    (match) => !isConditionalSkip(match[0], code.slice(match.index + match[0].length)),
-  );
+  const bare = [...code.matchAll(SKIPPED_ALL)].some((match) => {
+    const rest = code.slice(match.index + match[0].length);
+
+    return !isCount(match[0], rest) && !isConditionalSkip(match[0], rest);
+  });
 
   return bare && !ISSUE.test(line) && !CONCESSION.test(line);
 }

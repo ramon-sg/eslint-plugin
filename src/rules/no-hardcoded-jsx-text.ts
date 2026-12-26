@@ -6,6 +6,7 @@ import type { Node } from "estree";
 interface JsxNode {
   type: string;
   value?: unknown;
+  raw?: string;
   parent: JsxNode;
   name: { name: unknown };
   expression: JsxNode;
@@ -19,6 +20,9 @@ interface JsxNode {
 const DEFAULT_ATTRIBUTES = ["placeholder", "title", "alt", "aria-label", "label"];
 
 const HAS_LETTER = /\p{L}/u;
+
+/** A character reference, such as `&nbsp;` or `&#160;`. */
+const ENTITY = /&(?:#\d+|#x[\da-f]+|\w+);/gi;
 
 /** Reports text written by hand in JSX. */
 export const noHardcodedJsxText: Rule.RuleModule = {
@@ -39,7 +43,8 @@ export const noHardcodedJsxText: Rule.RuleModule = {
   },
   /**
    * Checks loose text, strings in braces and visible attributes. Only text with
-   * a letter counts: a `#`, a dash or a number is not translated.
+   * a letter counts: a `#`, a dash or a number is not translated, and neither is
+   * an entity.
    * @param context - Rule context.
    * @returns The JSX listeners.
    */
@@ -57,6 +62,18 @@ export const noHardcodedJsxText: Rule.RuleModule = {
       if (typeof text === "string" && HAS_LETTER.test(text)) {
         context.report({ node: node as unknown as Node, messageId: "hardcoded" });
       }
+    };
+
+    /**
+     * Checks JSX text or a plain attribute string as written, without entities:
+     * ESLint decodes them into `value` and Oxlint does not.
+     * @param node - Node to report.
+     * @param written - The text or the attribute string.
+     */
+    const checkMarkup = (node: JsxNode, written: JsxNode) => {
+      const source = written.raw ?? written.value;
+
+      if (typeof source === "string") check(node, source.replaceAll(ENTITY, " "));
     };
 
     /**
@@ -83,7 +100,7 @@ export const noHardcodedJsxText: Rule.RuleModule = {
       JSXText: (node: unknown) => {
         const text = node as JsxNode;
 
-        check(text, text.value);
+        checkMarkup(text, text);
       },
       JSXExpressionContainer: (node: unknown) => {
         const { parent, expression } = node as JsxNode;
@@ -95,7 +112,7 @@ export const noHardcodedJsxText: Rule.RuleModule = {
         const value = attribute.value as JsxNode | null | undefined;
 
         if (!attributes.has(String(attribute.name.name))) return;
-        if (value?.type === "Literal") check(attribute, value.value);
+        if (value?.type === "Literal") checkMarkup(attribute, value);
         if (value?.type === "JSXExpressionContainer") {
           checkExpression(value.expression);
         }

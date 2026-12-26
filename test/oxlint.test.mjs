@@ -79,6 +79,31 @@ export const size = 1; // see ABC-123
   "inline.ts": `/** @file Trailing comments. */
 export const size = 1; // the size
 `,
+  "entities.tsx": `/** @file Entities and no words. */
+export const Dot = () => (
+  <p title="&nbsp;" aria-label="&middot;">
+    &nbsp;&middot; &copy; 2026 &#160;&#xA0;
+  </p>
+);
+`,
+  "words.tsx": `/** @file Words next to an entity. */
+export const Word = () => <p>&nbsp;Hello</p>;
+export const Named = () => <img alt="&copy; Acme" />;
+`,
+  "ignored.ts": `/** @file A silenced type error. */
+// @ts-ignore the recipe has one egg too many
+export const eggs = 1;
+`,
+  "expected.ts": `/** @file An expected type error. */
+// @ts-expect-error the recipe has one egg too many
+export const eggs = 1;
+`,
+  "vite.config.ts": `/** @file Build settings. */
+export default { base: "/recipes/" };
+`,
+  "eslint.config.js": `/** @file Lint settings. */
+export default [];
+`,
   "mock.test.ts": `/** @file A mock without a type parameter. */
 import { expect, it, vi } from "vitest";
 
@@ -147,7 +172,7 @@ describe("severities and layering", () => {
     assert.deepEqual(readJson("package.json").dependencies, {
       "@stylistic/eslint-plugin": "5.10.0",
       "eslint-plugin-jsdoc": "65.4.2",
-      eslint: "^9.0.0",
+      eslint: "^9.0.0 || ^10.0.0",
       "eslint-plugin-sonarjs": "4.2.3",
     });
     assert.equal(readJson("package.json").peerDependencies, undefined);
@@ -299,6 +324,40 @@ describe("installed package", () => {
           [],
           file,
         );
+      }
+    });
+
+    test(`oxlint ${version}: a JSX entity is not text, as under ESLint`, async () => {
+      const config = {
+        jsPlugins: ["@ramon-sg/eslint-plugin"],
+        categories: { correctness: "off" },
+        rules: { "ramon-sg/no-hardcoded-jsx-text": "error" },
+      };
+
+      assert.deepEqual(await lint(version, config, "entities.tsx"), []);
+      assert.deepEqual(await lint(version, config, "words.tsx"), [
+        "ramon-sg(no-hardcoded-jsx-text)",
+      ]);
+    });
+
+    test(`oxlint ${version}: base rejects @ts-ignore even with a reason`, async () => {
+      assert.deepEqual(await lint(version, extending("base"), "ignored.ts"), [
+        "typescript(ban-ts-comment)",
+      ]);
+      assert.deepEqual(await lint(version, extending("base"), "expected.ts"), []);
+    });
+
+    test(`oxlint ${version}: the README overrides let config files export by default`, async () => {
+      const readme = readFileSync(join(root, "README.md"), "utf8");
+      const [snippet] = [...readme.matchAll(/```json\n([\s\S]*?)```/g)]
+        .map(([, json]) => json)
+        .filter((json) => json.includes('"overrides"'));
+
+      for (const file of ["vite.config.ts", "eslint.config.js"]) {
+        assert.deepEqual(await lint(version, extending("base"), file), [
+          "import(no-default-export)",
+        ]);
+        assert.deepEqual(await lint(version, JSON.parse(snippet), file), [], file);
       }
     });
 

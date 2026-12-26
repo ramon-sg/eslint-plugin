@@ -217,3 +217,64 @@ all("not an issue id", "todo", [
   "// TODO(A-1): fix",
   "// TODO: fix ABC-123",
 ]);
+
+all("skip with a count or an iterator is not a test", null, [
+  "it.skip(1)",
+  "values.let { it.skip(2) }",
+  "t.skip(5);",
+  "context.skip(1)",
+  "test.skip(1_000);",
+  "values.skip(2.5);  t.skip(1.5)",
+  "let rest = values.map(|it| it.skip(2usize));",
+  "it.skip(n)",
+  "values.let { it.skip(offset) }",
+  "it.skip( n, )",
+]);
+
+all("skip with anything else still reports", "skipped-test", [
+  "test.skip(condition)",
+  "test.skip()",
+  "t.skip(reason);",
+  "it.skip(true);",
+  'it.skip("title", fn)',
+  "it.skip(n, fn)",
+  "it.skip(page.size)",
+  "test.todo(1);",
+  "list.skip(1); it.skip('a', fn);",
+]);
+
+all("noqa and rubocop:disable take a reason after a second #", null, [
+  "x = 1  # noqa: E501  # long url",
+  "x = 1  # noqa  # generated table",
+  "# rubocop:disable Metrics/AbcSize # reason",
+  "def f # rubocop:disable Metrics/AbcSize # a table of cases",
+]);
+
+all("a second # with no words is no reason", "disabled-rule", [
+  "x = 1  # noqa: E501  #",
+  "x = 1  # noqa: E501  # ok",
+  "# rubocop:disable Metrics/AbcSize # --- 12",
+  "// eslint-disable-next-line no-console # boot output",
+]);
+
+all("an issue anywhere inside the parentheses of a TODO", null, [
+  "// TODO(#12, #13): paginate",
+  "// TODO(ana, #12): paginate",
+  "// TODO(org/repo#12): paginate",
+  "// TODO(ana, ABC-123): paginate",
+  "# FIXME (blocked by ABC-123)",
+]);
+
+all("parentheses with no issue", "todo", [
+  "// TODO(ana): paginate",
+  "// TODO(ana, abc-123): paginate",
+  "// TODO(ana) then #12",
+]);
+
+test("a line over 10,000 characters is not read", () => {
+  const todo = "// TODO ";
+
+  assert.equal(shortcutOf(todo.padEnd(10_000, "a")), "todo");
+  assert.equal(shortcutOf(todo.padEnd(10_001, "a")), null);
+  assert.equal(shortcutOf(`"${"a".repeat(10_000_000)}" // TODO`), null);
+});

@@ -33,6 +33,8 @@ run("todo-needs-issue", {
   valid: [
     "// TODO(#12): paginate",
     "// TODO(ABC-123): paginate",
+    "// TODO(ana, #12): paginate",
+    "/* TODO(org/repo#12) */",
     "// la lista de TODOs vive en otra parte\nconst a = 1;",
     'const s = "// TODO: not a comment";',
     "const s = `\n// TODO: inside a template\n`;",
@@ -90,6 +92,13 @@ run("skipped-test-needs-issue", {
     "test.skip(({ browserName }) => browserName === 'webkit', 'not in webkit');",
     "test.skip(\n  process.env.GPU !== 'yes',\n  'needs a GPU',\n);",
     "test.describe.skip(isCI, `needs ${name}`);",
+    "it.skip(1);",
+    "values.let(() => it.skip(2));",
+    "t.skip(5);",
+    "context.skip(1);",
+    "it.skip(n);",
+    "it.skip(\n  n,\n);",
+    "test.skip(\n  2,\n);",
   ],
   invalid: [
     { code: "it.skip('adds', fn);", errors: at("unexplained", 1) },
@@ -103,6 +112,8 @@ run("skipped-test-needs-issue", {
     { code: "test.skip();", errors: at("unexplained", 1) },
     { code: "test.skip(condition);", errors: at("unexplained", 1) },
     { code: "test.skip(name, fn);", errors: at("unexplained", 1) },
+    { code: "test.skip(\n  condition,\n);", errors: at("unexplained", 1) },
+    { code: "it.skip(true);", errors: at("unexplained", 1) },
     { code: "test.skip(condition, '');", errors: at("unexplained", 1) },
     { code: "it.skip(\n  'title',\n  fn,\n);", errors: at("unexplained", 1) },
     { code: "test.todo(condition, 'reason');", errors: at("unexplained", 1) },
@@ -194,6 +205,10 @@ run("no-body-comments", {
       "// TODO(#3) x\nf();\n// CONCESSION(slow-ci) x\nf();\n// STUB(a, b)",
     ),
     inFunction("// TODO(ABC-123) x"),
+    inFunction("// TODO(#12, #13) x"),
+    inFunction("// TODO(ana, #12) x"),
+    inFunction("// TODO(org/repo#12) x"),
+    inFunction("// TODO(ana, ABC-123) x"),
     inFunction("// NOTE: first line\n// and second"),
     inFunction("/** @type {number} */\nconst a = 1;"),
     inFunction("// eslint-disable-next-line no-console -- boot\nf();"),
@@ -210,6 +225,7 @@ run("no-body-comments", {
       errors: at("body", 3),
     },
     { code: inFunction("// TODO: no issue"), errors: at("body", 2) },
+    { code: inFunction("// TODO(ana) x"), errors: at("body", 2) },
     {
       code: inFunction("// NOTE: x"),
       options: [{ allow: [] }],
@@ -223,12 +239,19 @@ run("no-hardcoded-jsx-text", {
     "<p>{t('hello')}</p>;",
     "<p>#{1} - {2}</p>;",
     "<div className='flex gap' data-testid='x' />;",
+    "<p>&nbsp;</p>;\n<p>&middot; &#160; &#xA0;</p>;\n<p>&copy; 2026</p>;",
+    "<p>&eacute;</p>;",
+    "<img alt='&nbsp;' title=\"&copy; 2026\" />;",
     "<p className={ok ? 'red' : 'blue'}>{ok ? t('a') : '-'}</p>;",
     { code: "<input placeholder='Type here' />;", options: [{ attributes: [] }] },
   ],
   invalid: [
     { code: "<p>Hello there</p>;", errors: at("hardcoded", 1) },
     { code: "<input placeholder='Type here' />;", errors: at("hardcoded", 1) },
+    { code: "<p>&nbsp;Hello</p>;", errors: at("hardcoded", 1) },
+    { code: "<img alt='&copy; Acme' />;", errors: at("hardcoded", 1) },
+    { code: "<p>{'&nbsp;'}</p>;", errors: at("hardcoded", 1) },
+    { code: "<p>AT&T</p>;", errors: at("hardcoded", 1) },
     {
       code: "<p>{'Hello'}</p>;\n<p>{`Item ${id}`}</p>;\n<p>{ok ? 'Maybe' : '-'}</p>;\n<p>{ok && 'shown'}</p>;\n<img alt={'Icon'} />;",
       errors: at("hardcoded", 1, 2, 3, 4, 5),
@@ -297,6 +320,13 @@ test("configs.recommended turns on the first four rules as errors", () => {
     messages.map((message) => message.ruleId),
     ["@ramon-sg/todo-needs-issue"],
   );
+});
+
+test("disable-needs-reason does not offer a plain reason for @ts-ignore", () => {
+  const message = plugin.rules["disable-needs-reason"].meta.messages.unexplained;
+
+  assert.match(message, /@ts-expect-error/);
+  assert.doesNotMatch(message, /@ts-ignore/);
 });
 
 test("meta names the Oxlint prefix and the package version", () => {

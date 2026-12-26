@@ -47,6 +47,30 @@ function isConditionalSkip(node: MemberExpression): boolean {
   return args.length > 1 && !isText(args[0]) && isReason(args[args.length - 1]);
 }
 
+/**
+ * Tells whether `.skip` only takes a count, on any number of lines: a number, or
+ * for `it`, which is also an iterator elsewhere, a name.
+ * @param node - The `.skip` member.
+ * @returns `true` if it drops elements instead of a test.
+ */
+function isCount(node: MemberExpression): boolean {
+  const { parent } = node as Rule.Node & MemberExpression;
+
+  if (parent.type !== "CallExpression" || parent.callee !== node) return false;
+  const [first, ...others] = parent.arguments;
+
+  if (!first || others.length > 0) return false;
+  if (first.type === "Literal") return typeof first.value === "number";
+  const { object } = node;
+
+  return (
+    first.type === "Identifier" &&
+    first.name !== "undefined" &&
+    object.type === "Identifier" &&
+    object.name === "it"
+  );
+}
+
 /** Reports a skipped test whose line names no issue. */
 export const skippedTestNeedsIssue: Rule.RuleModule = {
   meta: {
@@ -88,7 +112,7 @@ export const skippedTestNeedsIssue: Rule.RuleModule = {
         const { property } = node;
 
         if (property.type !== "Identifier" || !SKIP_METHODS.has(property.name)) return;
-        if (property.name === "skip" && isConditionalSkip(node)) return;
+        if (property.name === "skip" && (isCount(node) || isConditionalSkip(node))) return;
         check(node, locOf(property).start);
       },
       CallExpression({ callee }) {

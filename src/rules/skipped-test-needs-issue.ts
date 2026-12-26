@@ -1,7 +1,8 @@
 /** @file Rule `skipped-test-needs-issue`. */
 import type { Rule } from "eslint";
-import type { Node } from "estree";
+import type { Node, Position } from "estree";
 import { shortcutsOf } from "../scan.js";
+import { locOf } from "./comments.js";
 
 const SKIP_METHODS = new Set(["skip", "todo", "skipIf"]);
 
@@ -27,9 +28,17 @@ export const skippedTestNeedsIssue: Rule.RuleModule = {
    */
   create(context) {
     const seen = new Set<number>();
-    const check = (node: Node, { line }: { line: number }) => {
+
+    /**
+     * Reports the node if its line skips a test and was not reported yet.
+     * @param node - Node to report.
+     * @param position - Where the skip is written.
+     */
+    const check = (node: Node, position: Position) => {
+      const { line } = position;
+
       if (seen.has(line)) return;
-      if (shortcutsOf(context.sourceCode.lines[line - 1]!).includes("skipped-test")) {
+      if (shortcutsOf(context.sourceCode.lines[line - 1]).includes("skipped-test")) {
         seen.add(line);
         context.report({ node, messageId: "unexplained" });
       }
@@ -40,12 +49,12 @@ export const skippedTestNeedsIssue: Rule.RuleModule = {
         const { property } = node;
 
         if (property.type === "Identifier" && SKIP_METHODS.has(property.name)) {
-          check(node, property.loc!.start);
+          check(node, locOf(property).start);
         }
       },
       CallExpression({ callee }) {
         if (callee.type === "Identifier" && SKIP_FUNCTIONS.has(callee.name)) {
-          check(callee, callee.loc!.start);
+          check(callee, locOf(callee).start);
         }
       },
     };

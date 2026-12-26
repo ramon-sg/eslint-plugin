@@ -1,7 +1,7 @@
 /** @file Rule `no-body-comments`: comments belong in the function's JSDoc. */
 import type { Rule } from "eslint";
 import type { Comment, Function as FunctionNode } from "estree";
-import { commentBlocks, DIRECTIVE_PATTERN } from "./comments.js";
+import { commentBlocks, DIRECTIVE_PATTERN, locOf } from "./comments.js";
 
 /** Regular expressions a comment inside a body may start with. */
 const DEFAULT_ALLOW = [
@@ -38,9 +38,22 @@ export const noBodyComments: Rule.RuleModule = {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     const bodies: Array<[number, number]> = [];
 
+
+    /**
+     * Keeps the range of a function's block body.
+     * @param node - Any kind of function.
+     */
     const record = (node: FunctionNode) => {
-      if (node.body.type === "BlockStatement") bodies.push(node.body.range!);
+      if (node.body.type === "BlockStatement") {
+        bodies.push(node.body.range as [number, number]);
+      }
     };
+
+    /**
+     * Tells whether a comment may stay inside a body.
+     * @param node - The comment.
+     * @returns `true` for directives, JSDoc and allowed prefixes.
+     */
     const isAllowed = (node: Comment) =>
       (node.type === "Block" && node.value.startsWith("*")) ||
       DIRECTIVE_PATTERN.test(node.value) ||
@@ -52,11 +65,11 @@ export const noBodyComments: Rule.RuleModule = {
       ArrowFunctionExpression: record,
       "Program:exit"() {
         for (const { node } of commentBlocks(context)) {
-          const start = node.range![0];
+          const [start] = node.range as [number, number];
           const inside = bodies.some(([from, to]) => start > from && start < to);
 
           if (inside && !isAllowed(node)) {
-            context.report({ loc: node.loc!, messageId: "body" });
+            context.report({ loc: locOf(node), messageId: "body" });
           }
         }
       },

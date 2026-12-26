@@ -1,6 +1,6 @@
 /** @file Rule `comment-language`: comments are written in Spanish or English. */
 import type { Rule } from "eslint";
-import { commentBlocks, DIRECTIVE_PATTERN } from "./comments.js";
+import { commentBlocks, DIRECTIVE_PATTERN, locOf } from "./comments.js";
 
 /** A language `comment-language` can require. */
 type Language = "es" | "en";
@@ -67,11 +67,18 @@ function isWrittenIn(text: string, language: Language, minWords: number): boolea
   const words = prose.match(/[a-záéíóúüñ]+/g) ?? [];
 
   if (words.length < minWords) return false;
+
+  /**
+   * Counts the function words of one language.
+   * @param of - Language to count.
+   * @returns How many words belong to it.
+   */
   const hits = (of: Language) => words.filter((word) => WORDS[of].has(word)).length;
   const score = {
     en: hits("en"),
     es: hits("es") + (ACCENT.test(prose) ? ACCENT_WEIGHT : 0),
   };
+
   const other = language === "en" ? "es" : "en";
 
   return hits(language) > 0 && score[language] >= MIN_SCORE && score[language] > score[other] * 2;
@@ -111,6 +118,7 @@ export const commentLanguage: Rule.RuleModule = {
     if (language !== "es" && language !== "en") {
       throw new Error('comment-language needs the option { language: "es" | "en" }.');
     }
+
     const other = language === "es" ? "en" : "es";
     const names = { es: "Spanish", en: "English" };
 
@@ -119,7 +127,7 @@ export const commentLanguage: Rule.RuleModule = {
         for (const { node, text } of commentBlocks(context)) {
           if (DIRECTIVE_PATTERN.test(text) || !isWrittenIn(text, other, minWords)) continue;
           context.report({
-            loc: node.loc!,
+            loc: locOf(node),
             messageId: "wrongLanguage",
             data: { found: names[other], expected: names[language as Language] },
           });

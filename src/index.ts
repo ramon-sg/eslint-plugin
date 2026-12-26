@@ -35,4 +35,5 @@ recommended.rules = {
   "@ramon-sg/stub-header": "error",
 };
 
+// oxlint-disable-next-line import/no-default-export -- ESLint and Oxlint load a plugin from its default export
 export default plugin;

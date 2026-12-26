@@ -17,7 +17,9 @@ const tester = new RuleTester({
  * @param {string} name - Rule name without prefix.
  * @param {Parameters<RuleTester["run"]>[2]} cases - Valid and invalid cases.
  */
-const run = (name, cases) => tester.run(name, plugin.rules[name], cases);
+const run = (name, cases) => {
+  tester.run(name, plugin.rules[name], cases);
+};
 
 /**
  * Expected errors for one message.
@@ -282,6 +284,7 @@ describe("disable-needs-reason is not silenced by the directive it reports", () 
     overrideConfigFile: true,
     overrideConfig: [plugin.configs.recommended],
   });
+
   const cases = [
     ["/* eslint-disable */\nfoo();", 1],
     ["foo(); // eslint-disable-line", 1],

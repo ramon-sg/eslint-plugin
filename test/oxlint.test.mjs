@@ -22,6 +22,7 @@ const exec = promisify(execFile);
 const readJson = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
 const configPath = (name) =>
   `./node_modules/@ramon-sg/eslint-plugin/oxlint/${name}.json`;
+
 const extending = (...configs) => ({ extends: configs.map(configPath) });
 
 /**
@@ -82,6 +83,7 @@ describe("severities and layering", () => {
   const configs = Object.fromEntries(
     names.map((name) => [name, readJson(`oxlint/${name}.json`)]),
   );
+
   const rules = (name) => Object.keys(configs[name].rules);
   const isReact = (rule) => /^(react|react-hooks|react-perf|jsx-a11y)\//.test(rule);
   const isVitest = (rule) => /^(vitest|jest)\//.test(rule);
@@ -91,7 +93,8 @@ describe("severities and layering", () => {
       Object.entries(all)
         .filter(([rule]) => rule.startsWith(prefix))
         .map(([rule, value]) => [rule.slice(prefix.length), value])
-        .sort();
+        .toSorted(([a], [b]) => a.localeCompare(b));
+
     assert.deepEqual(
       own(configs.base.rules, "ramon-sg/"),
       own(plugin.configs.recommended.rules, "@ramon-sg/"),
@@ -110,6 +113,7 @@ describe("severities and layering", () => {
         const severity = Array.isArray(value) ? value[0] : value;
         assert.ok(["error", "off"].includes(severity), `${name}: ${rule}`);
       }
+
       for (const key of ["options", "settings", "ignorePatterns"]) {
         assert.equal(configs[name][key], undefined, `${name}: ${key}`);
       }
@@ -123,6 +127,7 @@ describe("severities and layering", () => {
     const [, pinned] = /^nodejs (\S+)$/m.exec(
       readFileSync(join(root, ".tool-versions"), "utf8"),
     );
+
     const [major, minor] = pinned.split(".").map(Number);
     assert.ok(major > 24 || (major === 24 && minor >= 15), pinned);
   });
@@ -147,6 +152,7 @@ describe("installed package", () => {
   const temp = async () => {
     const dir = await mkdtemp(join(tmpdir(), "ramon-sg-oxlint-"));
     temps.push(dir);
+
     return dir;
   };
 
@@ -158,12 +164,15 @@ describe("installed package", () => {
         ["pack", "--json", "--pack-destination", packed],
         { cwd: root },
       );
+
       const tarball = join(packed, JSON.parse(stdout)[0].filename);
       // The extra install leaves peer dependencies out, as yarn does.
+      /** @type {[string, string, string[]][]} */
       const cases = [
         ...versions.map((version) => [version, version, []]),
         [legacy, versions[0], ["--legacy-peer-deps"]],
       ];
+
       await Promise.all(
         cases.map(async ([key, version, flags]) => {
           const store = await temp();
@@ -174,6 +183,7 @@ describe("installed package", () => {
               '{"private":true,"type":"module"}',
             );
           }
+
           // Isolated layout: the dependencies sit next to the real folder of
           // the package, out of sight of the path the consumer extends.
           await exec(
@@ -199,6 +209,7 @@ describe("installed package", () => {
           for (const [name, source] of Object.entries(files)) {
             await writeFile(join(dir, name), source);
           }
+
           installs.set(key, { store, dir });
         }),
       );
@@ -229,16 +240,21 @@ describe("installed package", () => {
       [bin, "-c", name, "-f", "json", file],
       { cwd: dir },
     ).catch((error) => error);
+
     let output;
     try {
       output = JSON.parse(stdout);
     } catch {
       assert.fail(`oxlint ${version} printed no report:\n${stdout}`);
     }
+
     for (const { severity, code, message } of output.diagnostics) {
       assert.equal(severity, "error", `${code}: ${message}`);
     }
-    return [...new Set(output.diagnostics.map(({ code }) => code))].sort();
+
+    return [...new Set(output.diagnostics.map(({ code }) => code))].toSorted((a, b) =>
+      a.localeCompare(b),
+    );
   };
 
   const includes = (codes, ...expected) => {
@@ -328,6 +344,7 @@ describe("installed package", () => {
         { ...extending("base"), rules: { "sonarjs/no-duplicate-string": "off" } },
         "shortcuts.ts",
       );
+
       assert.ok(!codes.includes("sonarjs(no-duplicate-string)"), codes.join());
       includes(codes, "eslint(no-nested-ternary)");
     });
@@ -345,6 +362,7 @@ describe("installed package", () => {
           "jsdoc-js(require-jsdoc)",
         );
       }
+
       const alone = await lint(version, extending("base"), "view.tsx");
       assert.ok(!alone.includes(react[0]), alone.join());
     });

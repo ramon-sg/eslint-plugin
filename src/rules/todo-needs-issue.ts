@@ -1,7 +1,7 @@
 /** @file Rule `todo-needs-issue`. */
 import type { Rule } from "eslint";
 import { shortcutsOf } from "../scan.js";
-import { commentsOf } from "./comments.js";
+import { commentsOf, locOf } from "./comments.js";
 
 /** Reports a TODO, FIXME, HACK or XXX comment that names no issue. */
 export const todoNeedsIssue: Rule.RuleModule = {
@@ -25,7 +25,7 @@ export const todoNeedsIssue: Rule.RuleModule = {
         for (const comment of commentsOf(context)) {
           comment.value.split("\n").forEach((text, index) => {
             if (!shortcutsOf(`// ${text.replace(/^\s*\*+/, "")}`).includes("todo")) return;
-            const { line, column } = comment.loc!.start;
+            const { line, column } = locOf(comment).start;
             const at = { line: line + index, column: index ? 0 : column };
 
             context.report({ loc: { start: at, end: at }, messageId: "unexplained" });

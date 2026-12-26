@@ -32,11 +32,13 @@
   "scripts": {
     "build": "tsc",
     "test": "tsc && node --test test/*.test.mjs",
-    "prepublishOnly": "npm test"
+    "lint": "tsc && oxlint",
+    "prepublishOnly": "npm test && npm run lint"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005",
     "typescript": "^5.9.3"
   },
   "dependencies": {

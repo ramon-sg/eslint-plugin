@@ -1,5 +1,19 @@
 /** @file Rule `no-hardcoded-jsx-text`: visible JSX text is translated. */
 import type { Rule } from "eslint";
+import type { Node } from "estree";
+
+/** What the rule reads of a JSX or expression node; ESTree has no JSX types. */
+interface JsxNode {
+  type: string;
+  value?: unknown;
+  parent: JsxNode;
+  name: { name: unknown };
+  expression: JsxNode;
+  quasis: Array<JsxNode & { value: { cooked?: string; raw: string } }>;
+  consequent: JsxNode;
+  alternate: JsxNode;
+  right: JsxNode;
+}
 
 /** JSX attributes whose text the user sees. */
 const DEFAULT_ATTRIBUTES = ["placeholder", "title", "alt", "aria-label", "label"];
@@ -34,17 +48,24 @@ export const noHardcodedJsxText: Rule.RuleModule = {
       context.options[0]?.attributes ?? DEFAULT_ATTRIBUTES,
     );
 
-    const check = (node: any, text: unknown) => {
+
+    /**
+     * Reports a node whose text has a letter.
+     * @param node - Node to report.
+     * @param text - What it would draw.
+     */
+    const check = (node: JsxNode, text: unknown) => {
       if (typeof text === "string" && HAS_LETTER.test(text)) {
-        context.report({ node, messageId: "hardcoded" });
+        context.report({ node: node as unknown as Node, messageId: "hardcoded" });
       }
     };
+
     /**
      * Follows an expression that ends up drawn as text. A call or a variable is
      * left alone: what it holds is unknown.
      * @param expression - ESTree expression.
      */
-    const checkExpression = (expression: any): void => {
+    const checkExpression = (expression: JsxNode): void => {
       if (expression.type === "Literal") {
         check(expression, expression.value);
       } else if (expression.type === "TemplateLiteral") {
@@ -60,15 +81,24 @@ export const noHardcodedJsxText: Rule.RuleModule = {
     };
 
     return {
-      JSXText: (node: any) => check(node, node.value),
-      JSXExpressionContainer: (node: any) => {
-        if (node.parent.type !== "JSXAttribute") checkExpression(node.expression);
+      JSXText: (node: unknown) => {
+        const text = node as JsxNode;
+
+        check(text, text.value);
       },
-      JSXAttribute: (node: any) => {
-        if (!attributes.has(String(node.name.name))) return;
-        if (node.value?.type === "Literal") check(node, node.value.value);
-        if (node.value?.type === "JSXExpressionContainer") {
-          checkExpression(node.value.expression);
+      JSXExpressionContainer: (node: unknown) => {
+        const { parent, expression } = node as JsxNode;
+
+        if (parent.type !== "JSXAttribute") checkExpression(expression);
+      },
+      JSXAttribute: (node: unknown) => {
+        const attribute = node as JsxNode;
+        const value = attribute.value as JsxNode | null | undefined;
+
+        if (!attributes.has(String(attribute.name.name))) return;
+        if (value?.type === "Literal") check(attribute, value.value);
+        if (value?.type === "JSXExpressionContainer") {
+          checkExpression(value.expression);
         }
       },
     };

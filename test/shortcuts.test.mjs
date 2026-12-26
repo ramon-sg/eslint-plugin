@@ -9,10 +9,11 @@ import { shortcutOf } from "../dist/shortcuts.js";
  * @param {string | null} expected - What `shortcutOf` must answer for each.
  * @param {string[]} lines - Raw source lines.
  */
-const all = (name, expected, lines) =>
+const all = (name, expected, lines) => {
   test(name, () => {
     for (const line of lines) assert.equal(shortcutOf(line), expected, line);
   });
+};
 
 all("todo: first word of a comment, in any language", "todo", [
   "// TODO fix this",

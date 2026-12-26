@@ -1,0 +1,36 @@
+{
+  "extends": ["./oxlint/base.json"],
+  "options": {
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "settings": {
+    "jsdoc": { "mode": "typescript" }
+  },
+  "ignorePatterns": ["dist"],
+  "overrides": [
+    {
+      // JavaScript has nowhere else to write types than JSDoc.
+      "files": ["**/*.mjs"],
+      "rules": {
+        "jsdoc-js/no-types": "off",
+        "jsdoc/check-tag-names": ["error", { "typed": false }]
+      }
+    },
+    {
+      "files": ["test/**"],
+      "rules": {
+        // Expected values and line numbers are the data of a test.
+        "eslint/no-magic-numbers": "off",
+        // Fixtures repeat on purpose, so that each case reads on its own.
+        "sonarjs/no-duplicate-string": "off",
+        // A `describe` callback is as long as its list of cases.
+        "eslint/max-lines-per-function": "off",
+        // Each run waits for the one before so that a failure points to one case.
+        "eslint/no-await-in-loop": "off",
+        // The name of a case documents its callbacks.
+        "jsdoc-js/require-jsdoc": "off"
+      }
+    }
+  ]
+}

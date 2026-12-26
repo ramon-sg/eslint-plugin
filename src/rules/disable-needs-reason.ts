@@ -1,7 +1,7 @@
 /** @file Rule `disable-needs-reason`. */
 import type { Rule } from "eslint";
 import { shortcutsOf } from "../scan.js";
-import { commentsOf } from "./comments.js";
+import { commentsOf, locOf } from "./comments.js";
 
 /**
  * The column, on the comment's line, that the reported directive does not cover.
@@ -39,10 +39,10 @@ export const disableNeedsReason: Rule.RuleModule = {
     return {
       Program() {
         for (const comment of commentsOf(context)) {
-          const text = comment.value.replace(/\n\s*\*?/g, " ");
+          const text = comment.value.replaceAll(/\n\s*\*?/g, " ");
 
           if (shortcutsOf(`// ${text}`).includes("disabled-rule")) {
-            const at = { line: comment.loc!.start.line, column };
+            const at = { line: locOf(comment).start.line, column };
 
             context.report({ loc: { start: at, end: at }, messageId: "unexplained" });
           }

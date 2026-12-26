@@ -54,13 +54,14 @@ interface Scanned {
  * scan('f("//"); // TODO').bodies; // ["TODO"]
  */
 function scan(line: string): Scanned {
-  const masked = line.replace(
+  const masked = line.replaceAll(
     QUOTED,
     (text, quote: string) => quote + "_".repeat(text.length - 2) + quote,
   );
+
   const openers = [...masked.matchAll(OPENER)];
   const start = openers[0]?.index ?? line.length;
-  const blanked = masked.replace(CLOSED_COMMENT, (text) => " ".repeat(text.length));
+  const blanked = masked.replaceAll(CLOSED_COMMENT, (text) => " ".repeat(text.length));
   const end = blanked.search(OPENER);
 
   return {
@@ -77,7 +78,8 @@ function scan(line: string): Scanned {
  * @param scanned - The scanned line.
  * @returns `true` if the marker is unexplained.
  */
-function takesTodo({ comment, bodies }: Scanned): boolean {
+function takesTodo(scanned: Scanned): boolean {
+  const { comment, bodies } = scanned;
   const marked =
     MARKER_TAGGED.test(comment) || bodies.some((body) => MARKER_FIRST.test(body));
 
@@ -89,8 +91,8 @@ function takesTodo({ comment, bodies }: Scanned): boolean {
  * @param scanned - The scanned line.
  * @returns `true` if a rule is turned off without saying why.
  */
-function takesDisabledRule({ bodies }: Scanned): boolean {
-  return bodies.some((body) => {
+function takesDisabledRule(scanned: Scanned): boolean {
+  return scanned.bodies.some((body) => {
     const directive = DIRECTIVE.exec(body)?.[0];
 
     if (!directive) return false;
@@ -112,8 +114,8 @@ function takesDisabledRule({ bodies }: Scanned): boolean {
  * @param line - Raw source line, where the explanation may be anywhere.
  * @returns `true` if the skip is unexplained.
  */
-function takesSkippedTest({ code }: Scanned, line: string): boolean {
-  return SKIPPED.test(code) && !ISSUE.test(line) && !CONCESSION.test(line);
+function takesSkippedTest(scanned: Scanned, line: string): boolean {
+  return SKIPPED.test(scanned.code) && !ISSUE.test(line) && !CONCESSION.test(line);
 }
 
 /**

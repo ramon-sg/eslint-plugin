@@ -38,7 +38,6 @@ export const noBodyComments: Rule.RuleModule = {
     const allowed = allow.map((pattern) => new RegExp(pattern));
     const bodies: Array<[number, number]> = [];
 
-
     /**
      * Keeps the range of a function's block body.
      * @param node - Any kind of function.

@@ -48,7 +48,6 @@ export const noHardcodedJsxText: Rule.RuleModule = {
       context.options[0]?.attributes ?? DEFAULT_ATTRIBUTES,
     );
 
-
     /**
      * Reports a node whose text has a letter.
      * @param node - Node to report.

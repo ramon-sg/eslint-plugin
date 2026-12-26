@@ -1,0 +1,114 @@
+/** @file Tests for `shortcutOf`, against the built `dist`. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { shortcutOf } from "../dist/shortcuts.js";
+
+/**
+ * Registers one test per expected result.
+ * @param {string} name - What the lines have in common.
+ * @param {string | null} expected - What `shortcutOf` must answer for each.
+ * @param {string[]} lines - Raw source lines.
+ */
+const all = (name, expected, lines) =>
+  test(name, () => {
+    for (const line of lines) assert.equal(shortcutOf(line), expected, line);
+  });
+
+all("todo: first word of a comment, in any language", "todo", [
+  "// TODO fix this",
+  "  # FIXME later",
+  "/* HACK */",
+  " * XXX remove",
+  "-- TODO drop the column",
+  "<!-- TODO -->",
+  "/** TODO */",
+  "const a = 1; // TODO",
+  "{/* TODO */}",
+  "color: #fff; /* TODO */",
+  "fn f<'a>(x: &'a str) {} // TODO",
+]);
+
+all("todo: followed by a colon or a parenthesis", "todo", [
+  "// pending, TODO: fix",
+  "# see TODO(ana) below",
+  "// TODO: fix #12",
+]);
+
+all("todo: explained, a word, or outside a comment", null, [
+  "// TODO(#12): fix",
+  "# FIXME broken (#3)",
+  "// HACK CONCESSION(slow-ci)",
+  "// la lista de TODOs",
+  "// TODOs: 3",
+  "// revisar TODO el flujo",
+  "const TODO = 1;",
+  'const s = "// TODO: x";',
+  "const u = 'http://example.com/TODO';",
+  "url: http://example.com/#TODO",
+  "const re = /TODO:/;",
+  "i--; TODO();",
+  "this.#TODO()",
+]);
+
+all("disabled rule without a reason", "disabled-rule", [
+  "// eslint-disable-next-line no-console",
+  "/* eslint-disable */",
+  "x(); // oxlint-disable-line",
+  "// oxlint-disable-next-line no-console --",
+  "/* eslint-disable -- */",
+  "// @ts-expect-error",
+  "// @ts-ignore",
+  "// @ts-expect-error:",
+  "import os  # noqa",
+  "x = 1  # noqa: E501",
+  "x = 1  # type: ignore  # noqa",
+  "f() //nolint",
+  "f() //nolint:errcheck",
+  "# rubocop:disable Metrics/AbcSize",
+  "<!-- eslint-disable -->",
+]);
+
+all("disabled rule with a reason, or nothing disabled", null, [
+  "// eslint-disable-next-line no-console -- the only output",
+  "/* eslint-disable -- generated file */",
+  "// @ts-expect-error: the types are wrong",
+  "// @ts-ignore -- no types published",
+  "x = 1  # noqa: E501 -- long url",
+  "f() //nolint:errcheck // best effort",
+  "# rubocop:disable Metrics/AbcSize -- a table",
+  "# rubocop:disable Metrics/AbcSize (#4)",
+  "x = 1  # noqa #7",
+  "// eslint-disable-next-line x CONCESSION(legacy-api)",
+  "/* eslint-enable */",
+  "// oxlint-enable no-console",
+  "# rubocop:enable Metrics/AbcSize",
+  'const s = "// eslint-disable";',
+  "// never use eslint-disable here",
+  "// the eslint-disable* comments",
+  "const noqa = 1;",
+]);
+
+all("skipped test without an issue", "skipped-test", [
+  'it.skip("adds", () => {});',
+  "  test.todo('adds');",
+  "describe.skip(`suite`, fn);",
+  "suite.skip('s', fn); context.skip('c', fn);",
+  "bench.skip('b', fn);",
+  "t.skip();",
+  "test.describe.skip('s', fn);",
+  "xit('adds', fn);",
+  "xtest('adds', fn);",
+  "  xdescribe('suite', fn);",
+]);
+
+all("skipped test explained, or not a test", null, [
+  'it.skip("adds #12", () => {});',
+  "it.skip('adds', fn); // #12",
+  "it.skip('adds', fn); // CONCESSION(flaky-ci)",
+  "list.skip(2);",
+  "query.todo(1);",
+  "commit.skip(1); exit(0);",
+  "// it.skip('adds', fn);",
+  ' * it.skip("x")',
+  'const s = "it.skip(";',
+]);

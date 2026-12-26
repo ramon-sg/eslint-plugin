@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it, test } from "node:test";
-import { Linter, RuleTester } from "eslint";
+import { ESLint, Linter, RuleTester } from "eslint";
 import plugin from "../dist/index.js";
 
 RuleTester.describe = describe;
@@ -71,6 +71,8 @@ run("skipped-test-needs-issue", {
     "list.skip(2);",
     "// it.skip('adds', fn);",
     "const s = `\nit.skip('x')\n`;",
+    "list.skipIf(x)(fn);",
+    "it.skip.each([1])('adds #12', fn);",
   ],
   invalid: [
     { code: "it.skip('adds', fn);", errors: at("unexplained", 1) },
@@ -79,6 +81,11 @@ run("skipped-test-needs-issue", {
       errors: at("unexplained", 2),
     },
     { code: "it.todo('a'); it.todo('b');", errors: at("unexplained", 1) },
+    { code: "it.skip.each([1])('a', fn);", errors: at("unexplained", 1) },
+    { code: "it.skip.each`\n  a\n  ${1}\n`('a', fn);", errors: at("unexplained", 1) },
+    { code: "test.skipIf(ci)('a', fn);", errors: at("unexplained", 1) },
+    { code: "describe.skip.each(t)('s', fn);", errors: at("unexplained", 1) },
+    { code: "/* istanbul ignore next */ it.skip('a', fn);", errors: at("unexplained", 1) },
   ],
 });
 
@@ -268,4 +275,29 @@ test("meta names the Oxlint prefix and the package version", () => {
   );
 
   assert.deepEqual(plugin.meta, { name: "ramon-sg", version: manifest.version });
+});
+
+describe("disable-needs-reason is not silenced by the directive it reports", () => {
+  const eslint = new ESLint({
+    overrideConfigFile: true,
+    overrideConfig: [plugin.configs.recommended],
+  });
+  const cases = [
+    ["/* eslint-disable */\nfoo();", 1],
+    ["foo(); // eslint-disable-line", 1],
+    ["/* eslint-disable*/", 1],
+    ["a();\n  /* oxlint-disable */\n/* eslint-disable */", 2],
+    ["a();\nfoo(); // eslint-disable-line", 2],
+  ];
+
+  for (const [code, line] of cases) {
+    it(JSON.stringify(code), async () => {
+      const [{ messages }] = await eslint.lintText(code, { filePath: "a.js" });
+      const found = messages.find(
+        (message) => message.ruleId === "@ramon-sg/disable-needs-reason",
+      );
+
+      assert.equal(found?.line, line);
+    });
+  }
 });

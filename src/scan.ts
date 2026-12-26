@@ -10,9 +10,11 @@ const QUOTED = /(?<![&<])(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
 
 const OPENER = /\/\*|<!--|(?<![:/])\/\/|(?<!\S)#|(?<!\S)--(?=\s|$)|^\s*\*(?=\s|\/|$)/g;
 
+const CLOSED_COMMENT = /^\s*(?=\*).*?\*\/|\/\*.*?\*\/|<!--.*?-->/g;
+
 const LEAD = /^[\s/*#!-]*/;
 
-const MARKER_FIRST = /^(?:TODO|FIXME|HACK|XXX)(?![\w-])/;
+const MARKER_FIRST = /^(?:TODO|FIXME|HACK|XXX)(?![\w-]|\.\w)/;
 
 const MARKER_TAGGED = /(?<![\w-])(?:TODO|FIXME|HACK|XXX)[:(]/;
 
@@ -23,7 +25,7 @@ const TODO_ISSUE = /\(#\d+\)/;
 const ISSUE = /#\d+/;
 
 const DIRECTIVE =
-  /^(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|@ts-expect-error|@ts-ignore|noqa|nolint|rubocop:disable)(?![\w*-])/;
+  /^(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|@ts-expect-error|@ts-ignore|noqa|nolint|rubocop:disable)(?!(?!-->)[\w-]|\*(?!\/))/;
 
 const DASH_REASON = /\s--\s+(?!\*\/|-->)\S/;
 
@@ -32,11 +34,11 @@ const COLON_REASON = /^\s*:\s*(?!\*\/)\S/;
 const SLASH_REASON = /\s\/\/\s*\S/;
 
 const SKIPPED =
-  /(?<![\w$])(?:test|it|describe|suite|context|bench|t)\.(?:skip|todo)\(|(?<![\w$.])x(?:it|test|describe)\(/;
+  /(?<![\w$])(?:test|it|describe|suite|context|bench|t)\.(?:(?:skip|todo)\(|skip\.each\s*[(`]|skipIf\()|(?<![\w$.])x(?:it|test|describe)\(/;
 
 /** A raw line split at its comment openers. */
 interface Scanned {
-  /** What comes before the first opener, with quoted text masked. */
+  /** What runs: quoted text masked, closed block comments blanked. */
   code: string;
   /** The line from the first opener on, or empty. */
   comment: string;
@@ -58,9 +60,11 @@ function scan(line: string): Scanned {
   );
   const openers = [...masked.matchAll(OPENER)];
   const start = openers[0]?.index ?? line.length;
+  const blanked = masked.replace(CLOSED_COMMENT, (text) => " ".repeat(text.length));
+  const end = blanked.search(OPENER);
 
   return {
-    code: masked.slice(0, start),
+    code: end < 0 ? blanked : blanked.slice(0, end),
     comment: line.slice(start),
     bodies: openers.map((opener) =>
       line.slice(opener.index + opener[0].length).replace(LEAD, ""),

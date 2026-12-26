@@ -112,3 +112,47 @@ all("skipped test explained, or not a test", null, [
   ' * it.skip("x")',
   'const s = "it.skip(";',
 ]);
+
+all("disabled rule closed with no space", "disabled-rule", [
+  "/*eslint-disable*/",
+  "/* eslint-disable*/",
+  "/* oxlint-disable*/",
+  "/* @ts-ignore*/",
+  "<!--eslint-disable-->",
+]);
+
+all("skipped test after a closed block comment", "skipped-test", [
+  "/* istanbul ignore next */ it.skip('a', fn);",
+  "/** @type {x} */ test.skip('a')",
+  "<!-- a --> it.skip('a')",
+  " */ it.skip('a')",
+  " * ends here */ xit('a')",
+]);
+
+all("skipped test inside a comment, around block comments", null, [
+  "/* it.skip('a') */",
+  "// /* a */ it.skip('a')",
+  "/* a */ // it.skip('a')",
+  " * see /* a */",
+]);
+
+all("chained skip", "skipped-test", [
+  "it.skip.each([1, 2])('adds %s', fn);",
+  "it.skip.each`",
+  "test.skipIf(isCI)('adds', fn);",
+  "describe.skip.each(table)('s', fn);",
+]);
+
+all("chained skip that is explained or not a test", null, [
+  "list.skip(2);",
+  "list.skipIf(x);",
+  "it.skip.each([1])('adds #12', fn);",
+  "const s = it.skip;",
+]);
+
+all("todo: a filename is not a pending item", null, [
+  "// TODO.md has the list",
+  "git diff -- TODO.md",
+]);
+
+all("todo: followed by a period", "todo", ["// TODO. later", "// TODO."]);

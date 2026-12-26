@@ -1,8 +1,9 @@
 /** @file Rule `skipped-test-needs-issue`. */
 import type { Rule } from "eslint";
+import type { Node } from "estree";
 import { shortcutsOf } from "../scan.js";
 
-const SKIP_METHODS = new Set(["skip", "todo"]);
+const SKIP_METHODS = new Set(["skip", "todo", "skipIf"]);
 
 const SKIP_FUNCTIONS = new Set(["xit", "xtest", "xdescribe"]);
 
@@ -18,34 +19,33 @@ export const skippedTestNeedsIssue: Rule.RuleModule = {
     },
   },
   /**
-   * Looks at calls only, so that comments and templates never count, and lets
-   * the line scanner decide. Each line is reported once.
+   * Looks at syntax only, so that comments and templates never count, and lets
+   * the line scanner decide. Each line is reported once. Skips are found at the
+   * member, since `it.skip.each` may be called or used as a template tag.
    * @param context - Rule context.
-   * @returns The `CallExpression` listener.
+   * @returns The `MemberExpression` and `CallExpression` listeners.
    */
   create(context) {
     const seen = new Set<number>();
+    const check = (node: Node, { line }: { line: number }) => {
+      if (seen.has(line)) return;
+      if (shortcutsOf(context.sourceCode.lines[line - 1]!).includes("skipped-test")) {
+        seen.add(line);
+        context.report({ node, messageId: "unexplained" });
+      }
+    };
 
     return {
-      CallExpression({ callee }) {
-        let name;
+      MemberExpression(node) {
+        const { property } = node;
 
-        if (callee.type === "Identifier" && SKIP_FUNCTIONS.has(callee.name)) {
-          name = callee;
-        } else if (
-          callee.type === "MemberExpression" &&
-          callee.property.type === "Identifier" &&
-          SKIP_METHODS.has(callee.property.name)
-        ) {
-          name = callee.property;
+        if (property.type === "Identifier" && SKIP_METHODS.has(property.name)) {
+          check(node, property.loc!.start);
         }
-        if (!name) return;
-        const { line } = name.loc!.start;
-
-        if (seen.has(line)) return;
-        if (shortcutsOf(context.sourceCode.lines[line - 1]!).includes("skipped-test")) {
-          seen.add(line);
-          context.report({ node: callee, messageId: "unexplained" });
+      },
+      CallExpression({ callee }) {
+        if (callee.type === "Identifier" && SKIP_FUNCTIONS.has(callee.name)) {
+          check(callee, callee.loc!.start);
         }
       },
     };

@@ -29,7 +29,12 @@
     "correctness": "error"
   },
   "rules": {
-    "eslint/no-inline-comments": "error",
+    "eslint/no-inline-comments": [
+      "error",
+      {
+        "ignorePattern": "#\\d+|CONCESSION\\("
+      }
+    ],
     "jsdoc/require-param": "error",
     "jsdoc/require-param-description": "error",
     "jsdoc/require-param-name": "error",

@@ -15,6 +15,7 @@ import plugin from "../dist/index.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const versions = ["1.90.0", "1.96.0"];
+const legacy = "legacy peer deps";
 const names = ["base", "react", "vitest"];
 const exec = promisify(execFile);
 
@@ -22,6 +23,19 @@ const readJson = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
 const configPath = (name) =>
   `./node_modules/@ramon-sg/eslint-plugin/oxlint/${name}.json`;
 const extending = (...configs) => ({ extends: configs.map(configPath) });
+
+/**
+ * A test file that is clean but for how its test is skipped.
+ * @param {string} opening - Line that opens the skipped test.
+ * @returns {string} The source.
+ */
+const skipped = (opening) => `/** @file A skipped test. */
+import { expect, it } from "vitest";
+
+${opening}
+  expect(true).toBe(true);
+});
+`;
 
 const files = {
   "shortcuts.ts": `export const size = (n: number) => (n > 1 ? (n > 2 ? "big" : "mid") : "one");
@@ -43,6 +57,24 @@ export const Action = () => <button />;
   "view.test.ts": `import { it } from "vitest";
 
 it.only("runs alone", () => {});
+`,
+  "bare-skip.test.ts": skipped('it.skip("waits", () => {'),
+  "skip-titled.test.ts": skipped('it.skip("waits for #12", () => {'),
+  "skip-issue.test.ts": skipped('it.skip("waits", () => { // #12'),
+  "skip-concession.test.ts": skipped(
+    'it.skip("waits", () => { // CONCESSION(slow-ci)',
+  ),
+  "inline.ts": `/** @file Trailing comments. */
+export const size = 1; // the size
+`,
+  "mock.test.ts": `/** @file A mock without a type parameter. */
+import { expect, it, vi } from "vitest";
+
+it("calls the mock", () => {
+  const run = vi.fn();
+  run();
+  expect(run).toHaveBeenCalledOnce();
+});
 `,
 };
 
@@ -84,12 +116,25 @@ describe("severities and layering", () => {
     }
   });
 
+  it("asks for the Node versions its strictest dependency accepts", () => {
+    const { engines } = readJson("package.json");
+    const jsdoc = readJson("node_modules/eslint-plugin-jsdoc/package.json");
+    assert.equal(engines.node, jsdoc.engines.node);
+    const [, pinned] = /^nodejs (\S+)$/m.exec(
+      readFileSync(join(root, ".tool-versions"), "utf8"),
+    );
+    const [major, minor] = pinned.split(".").map(Number);
+    assert.ok(major > 24 || (major === 24 && minor >= 15), pinned);
+  });
+
   it("pins the plugins it loads", () => {
     assert.deepEqual(readJson("package.json").dependencies, {
       "@stylistic/eslint-plugin": "5.10.0",
       "eslint-plugin-jsdoc": "65.4.2",
+      eslint: "^9.0.0",
       "eslint-plugin-sonarjs": "4.2.2",
     });
+    assert.equal(readJson("package.json").peerDependencies, undefined);
   });
 });
 
@@ -114,8 +159,13 @@ describe("installed package", () => {
         { cwd: root },
       );
       const tarball = join(packed, JSON.parse(stdout)[0].filename);
+      // The extra install leaves peer dependencies out, as yarn does.
+      const cases = [
+        ...versions.map((version) => [version, version, []]),
+        [legacy, versions[0], ["--legacy-peer-deps"]],
+      ];
       await Promise.all(
-        versions.map(async (version) => {
+        cases.map(async ([key, version, flags]) => {
           const store = await temp();
           const dir = await temp();
           for (const folder of [store, dir]) {
@@ -132,6 +182,9 @@ describe("installed package", () => {
               "install",
               "--no-audit",
               "--no-fund",
+              // Fails on any dependency that does not accept this Node.
+              "--engine-strict",
+              ...flags,
               `oxlint@${version}`,
               tarball,
             ],
@@ -146,7 +199,7 @@ describe("installed package", () => {
           for (const [name, source] of Object.entries(files)) {
             await writeFile(join(dir, name), source);
           }
-          installs.set(version, { store, dir });
+          installs.set(key, { store, dir });
         }),
       );
     },
@@ -194,7 +247,59 @@ describe("installed package", () => {
     }
   };
 
+  test("loads when the installer leaves peer dependencies out", async () => {
+    includes(
+      await lint(legacy, extending("base"), "plugins.ts"),
+      "@stylistic(padding-line-between-statements)",
+      "jsdoc-js(require-jsdoc)",
+    );
+    includes(
+      await lint(legacy, extending("base"), "shortcuts.ts"),
+      "sonarjs(no-duplicate-string)",
+      "ramon-sg(todo-needs-issue)",
+    );
+  });
+
   for (const version of versions) {
+    test(`oxlint ${version}: a skipped test that says why is accepted`, async () => {
+      const config = extending("base", "vitest");
+      assert.deepEqual(await lint(version, config, "bare-skip.test.ts"), [
+        "ramon-sg(skipped-test-needs-issue)",
+      ]);
+      for (const file of ["titled", "issue", "concession"]) {
+        assert.deepEqual(
+          await lint(version, config, `skip-${file}.test.ts`),
+          [],
+          file,
+        );
+      }
+    });
+
+    test(`oxlint ${version}: an ordinary trailing comment is an error`, async () => {
+      assert.deepEqual(await lint(version, extending("base"), "inline.ts"), [
+        "eslint(no-inline-comments)",
+      ]);
+    });
+
+    test(`oxlint ${version}: vitest leaves mocks without types alone`, async () => {
+      const config = extending("base", "vitest");
+      const code = "vitest(require-mock-type-parameters)";
+      const codes = await lint(version, config, "mock.test.ts");
+      assert.ok(!codes.includes(code), codes.join());
+      // The file does trigger the rule once it is on.
+      includes(
+        await lint(
+          version,
+          {
+            ...config,
+            rules: { "vitest/require-mock-type-parameters": "error" },
+          },
+          "mock.test.ts",
+        ),
+        code,
+      );
+    });
+
     test(`oxlint ${version}: the consumer cannot see the dependencies`, () => {
       const { dir } = installs.get(version);
       for (const name of Object.keys(readJson("package.json").dependencies)) {

@@ -20,7 +20,7 @@
     "oxlint"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || >=24.15.0"
   },
   "repository": {
     "type": "git",
@@ -34,22 +34,14 @@
     "test": "tsc && node --test test/*.test.mjs",
     "prepublishOnly": "npm test"
   },
-  "peerDependencies": {
-    "eslint": "^9"
-  },
-  "peerDependenciesMeta": {
-    "eslint": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "eslint": "9.39.5",
     "oxlint": "1.90.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
     "@stylistic/eslint-plugin": "5.10.0",
+    "eslint": "^9.0.0",
     "eslint-plugin-jsdoc": "65.4.2",
     "eslint-plugin-sonarjs": "4.2.2"
   }

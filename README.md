@@ -29,7 +29,8 @@ Extend the configs by path in `.oxlintrc.json`:
 ```
 
 `oxlint/react.json` and `oxlint/vitest.json` go on top of `base.json`, in the same `extends`
-list.
+list. Add `vitest.json` only where tests run on Vitest: it turns on Oxlint's vitest plugin, whose
+rules would judge the tests of other runners too.
 
 - **Plugins.** If the repo already lists sonarjs, `@stylistic` or jsdoc in its own `jsPlugins`,
   delete those lines: Oxlint fails with `Plugin name 'sonarjs' is already registered`.

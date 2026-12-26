@@ -12,10 +12,12 @@
     "./shortcuts": {
       "types": "./dist/shortcuts.d.ts",
       "default": "./dist/shortcuts.js"
-    }
+    },
+    "./oxlint/*.json": "./oxlint/*.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "oxlint"
   ],
   "engines": {
     "node": ">=20"
@@ -43,6 +45,12 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "eslint": "9.39.5",
+    "oxlint": "1.90.0",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@stylistic/eslint-plugin": "5.10.0",
+    "eslint-plugin-jsdoc": "65.4.2",
+    "eslint-plugin-sonarjs": "4.2.2"
   }
 }

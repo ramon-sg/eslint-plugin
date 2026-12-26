@@ -1,0 +1,265 @@
+/**
+ * @file Tests for the Oxlint configurations: the package is packed, installed in
+ * a temporary folder per Oxlint version and linted there. Needs the network.
+ */
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import plugin from "../dist/index.js";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const versions = ["1.90.0", "1.96.0"];
+const names = ["base", "react", "vitest"];
+const exec = promisify(execFile);
+
+const readJson = (path) => JSON.parse(readFileSync(join(root, path), "utf8"));
+const configPath = (name) =>
+  `./node_modules/@ramon-sg/eslint-plugin/oxlint/${name}.json`;
+const extending = (...configs) => ({ extends: configs.map(configPath) });
+
+const files = {
+  "shortcuts.ts": `export const size = (n: number) => (n > 1 ? (n > 2 ? "big" : "mid") : "one");
+// TODO handle zero
+export const keys = ["repeated literal", "repeated literal", "repeated literal"];
+`,
+  "plugins.ts": `export function twice(n: number) {
+  const m = n * 2;
+  return m;
+}
+`,
+  "types.d.ts": `declare module "thing" {
+  export function run(value: string): void;
+}
+`,
+  "view.tsx": `export const List = () => [1].map(() => <li />);
+export const Action = () => <button />;
+`,
+  "view.test.ts": `import { it } from "vitest";
+
+it.only("runs alone", () => {});
+`,
+};
+
+describe("severities and layering", () => {
+  const configs = Object.fromEntries(
+    names.map((name) => [name, readJson(`oxlint/${name}.json`)]),
+  );
+  const rules = (name) => Object.keys(configs[name].rules);
+  const isReact = (rule) => /^(react|react-hooks|react-perf|jsx-a11y)\//.test(rule);
+  const isVitest = (rule) => /^(vitest|jest)\//.test(rule);
+
+  it("base has the rules of configs.recommended, no more, no less", () => {
+    const own = (all, prefix) =>
+      Object.entries(all)
+        .filter(([rule]) => rule.startsWith(prefix))
+        .map(([rule, value]) => [rule.slice(prefix.length), value])
+        .sort();
+    assert.deepEqual(
+      own(configs.base.rules, "ramon-sg/"),
+      own(plugin.configs.recommended.rules, "@ramon-sg/"),
+    );
+  });
+
+  it("puts each rule in the file of its prefix", () => {
+    assert.deepEqual(rules("base").filter((r) => isReact(r) || isVitest(r)), []);
+    assert.deepEqual(rules("react").filter((r) => !isReact(r)), []);
+    assert.deepEqual(rules("vitest").filter((r) => !isVitest(r)), []);
+  });
+
+  it("never warns, and leaves out what `extends` does not carry", () => {
+    for (const name of names) {
+      for (const [rule, value] of Object.entries(configs[name].rules)) {
+        const severity = Array.isArray(value) ? value[0] : value;
+        assert.ok(["error", "off"].includes(severity), `${name}: ${rule}`);
+      }
+      for (const key of ["options", "settings", "ignorePatterns"]) {
+        assert.equal(configs[name][key], undefined, `${name}: ${key}`);
+      }
+    }
+  });
+
+  it("pins the plugins it loads", () => {
+    assert.deepEqual(readJson("package.json").dependencies, {
+      "@stylistic/eslint-plugin": "5.10.0",
+      "eslint-plugin-jsdoc": "65.4.2",
+      "eslint-plugin-sonarjs": "4.2.2",
+    });
+  });
+});
+
+describe("installed package", () => {
+  const temps = [];
+  // Per version: `store` has the real install, `dir` is the consumer's folder,
+  // where the package is only a symlink, as with pnpm or bun isolated.
+  const installs = new Map();
+
+  const temp = async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ramon-sg-oxlint-"));
+    temps.push(dir);
+    return dir;
+  };
+
+  before(
+    async () => {
+      const packed = await temp();
+      const { stdout } = await exec(
+        "npm",
+        ["pack", "--json", "--pack-destination", packed],
+        { cwd: root },
+      );
+      const tarball = join(packed, JSON.parse(stdout)[0].filename);
+      await Promise.all(
+        versions.map(async (version) => {
+          const store = await temp();
+          const dir = await temp();
+          for (const folder of [store, dir]) {
+            await writeFile(
+              join(folder, "package.json"),
+              '{"private":true,"type":"module"}',
+            );
+          }
+          // Isolated layout: the dependencies sit next to the real folder of
+          // the package, out of sight of the path the consumer extends.
+          await exec(
+            "npm",
+            [
+              "install",
+              "--no-audit",
+              "--no-fund",
+              `oxlint@${version}`,
+              tarball,
+            ],
+            { cwd: store },
+          );
+          await mkdir(join(dir, "node_modules/@ramon-sg"), { recursive: true });
+          await symlink(
+            join(store, "node_modules/@ramon-sg/eslint-plugin"),
+            join(dir, "node_modules/@ramon-sg/eslint-plugin"),
+            "junction",
+          );
+          for (const [name, source] of Object.entries(files)) {
+            await writeFile(join(dir, name), source);
+          }
+          installs.set(version, { store, dir });
+        }),
+      );
+    },
+    { timeout: 600_000 },
+  );
+
+  after(async () => {
+    await Promise.all(
+      temps.map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+  });
+
+  /**
+   * Lints one of the files above with a config written for the call.
+   * @param {string} version - Oxlint version.
+   * @param {object} config - Content of the consumer's config file.
+   * @param {string} file - File to lint.
+   * @returns {Promise<string[]>} Sorted codes of the diagnostics, without repeats.
+   */
+  const lint = async (version, config, file) => {
+    const { store, dir } = installs.get(version);
+    const name = `config-${Math.random().toString(36).slice(2)}.json`;
+    await writeFile(join(dir, name), JSON.stringify(config));
+    const bin = join(store, "node_modules/oxlint/bin/oxlint");
+    const { stdout } = await exec(
+      process.execPath,
+      [bin, "-c", name, "-f", "json", file],
+      { cwd: dir },
+    ).catch((error) => error);
+    let output;
+    try {
+      output = JSON.parse(stdout);
+    } catch {
+      assert.fail(`oxlint ${version} printed no report:\n${stdout}`);
+    }
+    for (const { severity, code, message } of output.diagnostics) {
+      assert.equal(severity, "error", `${code}: ${message}`);
+    }
+    return [...new Set(output.diagnostics.map(({ code }) => code))].sort();
+  };
+
+  const includes = (codes, ...expected) => {
+    for (const code of expected) {
+      assert.ok(codes.includes(code), `${code} not in ${codes.join(", ")}`);
+    }
+  };
+
+  for (const version of versions) {
+    test(`oxlint ${version}: the consumer cannot see the dependencies`, () => {
+      const { dir } = installs.get(version);
+      for (const name of Object.keys(readJson("package.json").dependencies)) {
+        assert.equal(existsSync(join(dir, "node_modules", name)), false, name);
+      }
+    });
+
+    test(`oxlint ${version}: base reports, with every plugin loaded`, async () => {
+      includes(
+        await lint(version, extending("base"), "shortcuts.ts"),
+        "eslint(no-nested-ternary)",
+        "ramon-sg(todo-needs-issue)",
+        "sonarjs(no-duplicate-string)",
+      );
+      includes(
+        await lint(version, extending("base"), "plugins.ts"),
+        "@stylistic(padding-line-between-statements)",
+        "jsdoc-js(require-jsdoc)",
+        "jsdoc-js(require-file-overview)",
+      );
+    });
+
+    test(`oxlint ${version}: a rule of the consumer turns one off`, async () => {
+      const codes = await lint(
+        version,
+        { ...extending("base"), rules: { "sonarjs/no-duplicate-string": "off" } },
+        "shortcuts.ts",
+      );
+      assert.ok(!codes.includes("sonarjs(no-duplicate-string)"), codes.join());
+      includes(codes, "eslint(no-nested-ternary)");
+    });
+
+    test(`oxlint ${version}: react adds its rules and keeps base`, async () => {
+      const react = ["react(button-has-type)", "react(jsx-key)"];
+      for (const config of [
+        extending("base", "react"),
+        extending("react", "base"),
+        { plugins: ["typescript"], ...extending("base", "react") },
+      ]) {
+        includes(
+          await lint(version, config, "view.tsx"),
+          ...react,
+          "jsdoc-js(require-jsdoc)",
+        );
+      }
+      const alone = await lint(version, extending("base"), "view.tsx");
+      assert.ok(!alone.includes(react[0]), alone.join());
+    });
+
+    test(`oxlint ${version}: vitest adds its rules`, async () => {
+      includes(
+        await lint(
+          version,
+          extending("base", "react", "vitest"),
+          "view.test.ts",
+        ),
+        "vitest(no-focused-tests)",
+      );
+    });
+
+    test(`oxlint ${version}: a declaration file does not crash the plugins`, async () => {
+      includes(
+        await lint(version, extending("base"), "types.d.ts"),
+        "jsdoc-js(require-file-overview)",
+      );
+    });
+  }
+});

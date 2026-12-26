@@ -17,6 +17,10 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const name = "@ramon-sg/eslint-plugin";
 const exec = promisify(execFile);
 
+/** The exact version tested of each ESLint major. */
+const eslintVersions = { 9: "9.39.5", 10: "10.17.0" };
+const majors = Object.keys(eslintVersions);
+
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 /** What a typed config file does with the plugin. */
@@ -61,7 +65,7 @@ describe("installed next to ESLint", () => {
       const tarball = join(packed, JSON.parse(stdout)[0].filename);
 
       await Promise.all(
-        ["9", "10"].map(async (major) => {
+        majors.map(async (major) => {
           const dir = await temp();
           await writeFile(join(dir, "package.json"), '{"private":true,"type":"module"}');
           await exec(
@@ -71,9 +75,10 @@ describe("installed next to ESLint", () => {
               "--no-audit",
               "--no-fund",
               "--engine-strict",
-              `eslint@${major}`,
+              "--ignore-scripts",
+              `eslint@${eslintVersions[major]}`,
               "typescript@5.9.3",
-              "@types/node@24",
+              "@types/node@24.19.5",
               tarball,
             ],
             { cwd: dir },
@@ -105,7 +110,7 @@ describe("installed next to ESLint", () => {
     return stdout;
   };
 
-  for (const major of ["9", "10"]) {
+  for (const major of majors) {
     test(`eslint ${major}: the plugin shares the consumer's copy`, () => {
       const dir = folders.get(major);
       const { version } = JSON.parse(

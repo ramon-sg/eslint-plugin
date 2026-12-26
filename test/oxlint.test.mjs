@@ -230,6 +230,7 @@ describe("installed package", () => {
               "--no-fund",
               // Fails on any dependency that does not accept this Node.
               "--engine-strict",
+              "--ignore-scripts",
               ...flags,
               `oxlint@${version}`,
               tarball,

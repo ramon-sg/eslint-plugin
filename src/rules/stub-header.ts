@@ -1,13 +1,13 @@
 /** @file Rule `stub-header`. */
 import type { Rule } from "eslint";
 
-const STUB_FILE = /\.stub\.[^\\/]*$/;
+const STUB_FILE = /\.stub\.[^.\\/]*$/;
 
 const HEADER = /STUB\(\s*[^\s,()][^,()]*,\s*[^\s,()][^()]*\)/;
 
 const HEADER_LINES = 10;
 
-/** Reports a `*.stub.*` file without its `STUB(<a>, <b>)` header. */
+/** Reports a `*.stub.<ext>` file without its `STUB(<a>, <b>)` header. */
 export const stubHeader: Rule.RuleModule = {
   meta: {
     type: "problem",

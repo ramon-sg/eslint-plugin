@@ -46,8 +46,8 @@ rules would judge the tests of other runners too.
   ```
 
 - **The repo's own `rules` win** over the inherited ones.
-- Two rules are looser than usual: `no-inline-comments` lets a trailing comment with `#123` or
-  `CONCESSION(` through, and `vitest/no-disabled-tests` is off, because
+- Two rules are looser than usual: `no-inline-comments` lets a trailing comment with `#123`,
+  `ABC-123` or `CONCESSION(` through, and `vitest/no-disabled-tests` is off, because
   `skipped-test-needs-issue` takes its place.
 
 To load only this plugin's rules, without the configs:
@@ -105,12 +105,15 @@ the prefix is `ramon-sg/`). It sets no parser: for TypeScript, add it next to
 
 ## Rules
 
+Where a rule asks for an issue, `#123` counts, and so does the id of another tracker
+(`ABC-123`: capitals, a dash and a number; `UTF-8` slips through as one).
+
 | Rule | Reports | `recommended` and `base.json` |
 |---|---|---|
-| `todo-needs-issue` | A `TODO`, `FIXME`, `HACK` or `XXX` comment without `(#123)` or `CONCESSION(<slug>)`. The word counts if it opens the comment or is followed by `:` or `(`. | yes |
-| `disable-needs-reason` | `eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`, `nolint` or `rubocop:disable` in a comment without a reason: ` -- <why>`, `#123` or `CONCESSION(<slug>)`. `@ts-` also takes `: <why>`, and `nolint` `// <why>`. | yes |
-| `skipped-test-needs-issue` | `.skip`, `.todo`, `.skip.each` or `.skipIf` on `it`, `test`, `describe`, `suite`, `context`, `bench` or `t`, and `xit`, `xtest`, `xdescribe`, without `#123` or `CONCESSION(<slug>)` on the line. | yes |
-| `stub-header` | A `*.stub.*` file without `STUB(<a>, <b>)` in its first 10 lines. | yes |
+| `todo-needs-issue` | A `TODO`, `FIXME`, `HACK` or `XXX` comment without `(#123)`, `(ABC-123)` or `CONCESSION(<slug>)`. The word counts if it opens the comment or is followed by `:` or `(`. | yes |
+| `disable-needs-reason` | `eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-expect-error`, `noqa`, `nolint` or `rubocop:disable` in a comment without a reason: ` -- <why>`, an issue or `CONCESSION(<slug>)`. `@ts-` also takes `: <why>` or plain words (three letters or more), and `nolint` `// <why>`. | yes |
+| `skipped-test-needs-issue` | `.skip`, `.todo`, `.skip.each` or `.skipIf` on `it`, `test`, `describe`, `suite`, `context`, `bench` or `t`, and `xit`, `xtest`, `xdescribe`, without an issue or `CONCESSION(<slug>)` on the line. A conditional `.skip(condition, "why")` passes; a title written as a string as first argument does not. | yes |
+| `stub-header` | A `*.stub.<ext>` file (not its `*.stub.test.ts`) without `STUB(<a>, <b>)` in its first 10 lines. | yes |
 | `comment-language` | A comment clearly written in the other language (Spanish or English). | no |
 | `no-body-comments` | A comment inside a function body without an allowed prefix. JSDoc blocks and tool directives pass. | no |
 | `no-hardcoded-jsx-text` | Text written by hand in JSX, also in visible attributes. | no |
@@ -125,7 +128,7 @@ And in ESLint you can't silence the rule for one line: give the directive its re
 |---|---|---|
 | `comment-language` | `language`: `"es"` or `"en"`. Required. | none |
 | `comment-language` | `minWords`: shorter comments are not judged. | `4` |
-| `no-body-comments` | `allow`: regular expressions a comment may start with. Replaces the default list. | `POR QUÉ:`, `OJO:`, `NOTA:`, `WHY:`, `NOTE:`, `TODO(#123)`, `CONCESSION(…)`, `STUB(…)` |
+| `no-body-comments` | `allow`: regular expressions a comment may start with. Replaces the default list. | `POR QUÉ:`, `OJO:`, `NOTA:`, `WHY:`, `NOTE:`, `TODO(#123)`, `TODO(ABC-123)`, `CONCESSION(…)`, `STUB(…)` |
 | `no-hardcoded-jsx-text` | `attributes`: JSX attributes whose text is visible. | `placeholder`, `title`, `alt`, `aria-label`, `label` |
 
 ```json
@@ -151,7 +154,8 @@ shortcutOf("x = 1  # noqa"); // "disabled-rule"
 shortcutOf("# TODO(#12): paginate"); // null
 ```
 
-It answers `"todo"`, `"disabled-rule"`, `"skipped-test"` or `null`. `issue-flow topics check`,
+It reads one line at a time, so a conditional skip has to fit on it (the lint rule has no such
+limit). It answers `"todo"`, `"disabled-rule"`, `"skipped-test"` or `null`. `issue-flow topics check`,
 coming later, uses it.
 
 The configs also leave out rules that depend on one project's layout or taste (restricted

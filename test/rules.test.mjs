@@ -32,6 +32,7 @@ const at = (messageId, ...lines) => lines.map((line) => ({ messageId, line }));
 run("todo-needs-issue", {
   valid: [
     "// TODO(#12): paginate",
+    "// TODO(ABC-123): paginate",
     "// la lista de TODOs vive en otra parte\nconst a = 1;",
     'const s = "// TODO: not a comment";',
     "const s = `\n// TODO: inside a template\n`;",
@@ -55,6 +56,9 @@ run("disable-needs-reason", {
     "// @ts-expect-error: wrong upstream types\nf();",
     "/* eslint-disable no-console\n -- generated file */",
     "const s = '// @ts-ignore';",
+    "// @ts-expect-error the recipe lacks an egg\nf();",
+    "// @ts-ignore no types published\nf();",
+    "// oxlint-disable-next-line no-console ABC-123\nf();",
   ],
   invalid: [
     {
@@ -64,6 +68,12 @@ run("disable-needs-reason", {
     { code: "f();\n// @ts-expect-error\nf();", errors: at("unexplained", 2) },
     { code: "/*\n * @ts-ignore\n */\nf();", errors: at("unexplained", 1) },
     { code: "// TODO: eslint\n// @ts-ignore", errors: at("unexplained", 2) },
+    { code: "// @ts-expect-error --\nf();", errors: at("unexplained", 1) },
+    { code: "/* @ts-ignore */ call();", errors: at("unexplained", 1) },
+    {
+      code: "// oxlint-disable-next-line no-console boot output\nf();",
+      errors: at("unexplained", 1),
+    },
   ],
 });
 
@@ -75,6 +85,11 @@ run("skipped-test-needs-issue", {
     "const s = `\nit.skip('x')\n`;",
     "list.skipIf(x)(fn);",
     "it.skip.each([1])('adds #12', fn);",
+    "it.skip('adds ABC-123', fn);",
+    "test.skip(!ok, 'needs a color printer');",
+    "test.skip(({ browserName }) => browserName === 'webkit', 'not in webkit');",
+    "test.skip(\n  process.env.GPU !== 'yes',\n  'needs a GPU',\n);",
+    "test.describe.skip(isCI, `needs ${name}`);",
   ],
   invalid: [
     { code: "it.skip('adds', fn);", errors: at("unexplained", 1) },
@@ -85,6 +100,16 @@ run("skipped-test-needs-issue", {
     { code: "it.todo('a'); it.todo('b');", errors: at("unexplained", 1) },
     { code: "it.skip.each([1])('a', fn);", errors: at("unexplained", 1) },
     { code: "it.skip.each`\n  a\n  ${1}\n`('a', fn);", errors: at("unexplained", 1) },
+    { code: "test.skip();", errors: at("unexplained", 1) },
+    { code: "test.skip(condition);", errors: at("unexplained", 1) },
+    { code: "test.skip(name, fn);", errors: at("unexplained", 1) },
+    { code: "test.skip(condition, '');", errors: at("unexplained", 1) },
+    { code: "it.skip(\n  'title',\n  fn,\n);", errors: at("unexplained", 1) },
+    { code: "test.todo(condition, 'reason');", errors: at("unexplained", 1) },
+    {
+      code: "test.skip(isCI, 'reason'); it.skip('title', fn);",
+      errors: at("unexplained", 1),
+    },
     { code: "test.skipIf(ci)('a', fn);", errors: at("unexplained", 1) },
     { code: "describe.skip.each(t)('s', fn);", errors: at("unexplained", 1) },
     { code: "/* istanbul ignore next */ it.skip('a', fn);", errors: at("unexplained", 1) },
@@ -96,6 +121,8 @@ run("stub-header", {
     { code: "// STUB(payments, gateway)\nexport {};", filename: "a.stub.js" },
     { code: "export {};", filename: "stub.js" },
     { code: "export {};", filename: "a.stub/b.js" },
+    { code: "export {};", filename: "mailer.stub.integration.test.ts" },
+    { code: "export {};", filename: "x.stub.test.ts" },
   ],
   invalid: [
     { code: "export {};", filename: "a.stub.js", errors: at("missing", 1) },
@@ -166,6 +193,7 @@ run("no-body-comments", {
     inFunction(
       "// TODO(#3) x\nf();\n// CONCESSION(slow-ci) x\nf();\n// STUB(a, b)",
     ),
+    inFunction("// TODO(ABC-123) x"),
     inFunction("// NOTE: first line\n// and second"),
     inFunction("/** @type {number} */\nconst a = 1;"),
     inFunction("// eslint-disable-next-line no-console -- boot\nf();"),

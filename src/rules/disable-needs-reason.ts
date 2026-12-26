@@ -23,7 +23,7 @@ export const disableNeedsReason: Rule.RuleModule = {
     schema: [],
     messages: {
       unexplained:
-        "Rule turned off without a reason: add ` -- <why>` (`@ts-expect-error` also takes `: <why>`).",
+        "Rule turned off without a reason: add ` -- <why>` (`@ts-expect-error` and `@ts-ignore` also take the reason after a space or `:`).",
     },
   },
   /**

@@ -20,9 +20,9 @@ const MARKER_TAGGED = /(?<![\w-])(?:TODO|FIXME|HACK|XXX)[:(]/;
 
 const CONCESSION = /CONCESSION\([\w.-]+\)/;
 
-const TODO_ISSUE = /\(#\d+\)/;
+const TODO_ISSUE = /\((?:#\d+|[A-Z][A-Z0-9]+-\d+)\)/;
 
-const ISSUE = /#\d+/;
+const ISSUE = /#\d+|\b[A-Z][A-Z0-9]+-\d+\b/;
 
 const DIRECTIVE =
   /^(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|@ts-expect-error|@ts-ignore|noqa|nolint|rubocop:disable)(?!(?!-->)[\w-]|\*(?!\/))/;
@@ -31,10 +31,20 @@ const DASH_REASON = /\s--\s+(?!\*\/|-->)\S/;
 
 const COLON_REASON = /^\s*:\s*(?!\*\/)\S/;
 
+/** Three letters or more, as `ban-ts-comment` asks of a description. */
+const PLAIN_REASON = /(?:\p{L}[^\p{L}]*){3}/u;
+
 const SLASH_REASON = /\s\/\/\s*\S/;
 
 const SKIPPED =
   /(?<![\w$])(?:test|it|describe|suite|context|bench|t)\.(?:(?:skip|todo)\(|skip\.each\s*[(`]|skipIf\()|(?<![\w$.])x(?:it|test|describe)\(/;
+
+const SKIPPED_ALL = new RegExp(SKIPPED.source, "g");
+
+const TITLE_START = /^["'`]/;
+
+/** A whole argument that is a non-empty string, once quoted text is masked. */
+const MASKED_STRING = /^(["'`])_+\1$/;
 
 /** A raw line split at its comment openers. */
 interface Scanned {
@@ -87,35 +97,86 @@ function takesTodo(scanned: Scanned): boolean {
 }
 
 /**
+ * Tells whether the text after a directive explains it. The other directives
+ * take a rule list there, so plain words only count for `@ts-`.
+ * @param directive - The suppression found.
+ * @param rest - What follows it in the comment.
+ * @returns `true` if a reason is given.
+ */
+function givesReason(directive: string, rest: string): boolean {
+  if (DASH_REASON.test(rest) || ISSUE.test(rest) || CONCESSION.test(rest)) return true;
+  if (directive === "nolint") return SLASH_REASON.test(rest);
+  if (!directive.startsWith("@ts-")) return false;
+
+  return COLON_REASON.test(rest) || PLAIN_REASON.test(rest.split("*/")[0]);
+}
+
+/**
  * Tells whether a comment starts with a suppression that gives no reason.
  * @param scanned - The scanned line.
  * @returns `true` if a rule is turned off without saying why.
  */
 function takesDisabledRule(scanned: Scanned): boolean {
   return scanned.bodies.some((body) => {
-    const directive = DIRECTIVE.exec(body)?.[0];
+    const directive = DIRECTIVE.exec(body)?.[0] ?? "";
 
-    if (!directive) return false;
-    const rest = body.slice(directive.length);
-
-    return !(
-      DASH_REASON.test(rest) ||
-      ISSUE.test(rest) ||
-      CONCESSION.test(rest) ||
-      (directive.startsWith("@ts-") && COLON_REASON.test(rest)) ||
-      (directive === "nolint" && SLASH_REASON.test(rest))
-    );
+    return directive !== "" && !givesReason(directive, body.slice(directive.length));
   });
 }
 
 /**
- * Tells whether the code of a line skips a test without pointing to an issue.
+ * The arguments of a call, split at its top-level commas.
+ * @param rest - Masked code after the opening parenthesis.
+ * @returns The arguments, or `null` if the call does not close on the line.
+ */
+function argumentsOf(rest: string): string[] | null {
+  const args: string[] = [];
+  let depth = 0;
+  let from = 0;
+
+  for (const { 0: mark, index } of rest.matchAll(/[([{}\]),]/g)) {
+    if ("([{".includes(mark)) {
+      depth += 1;
+    } else if (depth > 0) {
+      if (mark !== ",") depth -= 1;
+    } else {
+      args.push(rest.slice(from, index).trim());
+      from = index + 1;
+      if (mark !== ",") return args.filter(Boolean);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Tells whether a skip is `.skip(condition, "reason")`.
+ * @param skip - The matched skip, such as `test.skip(`.
+ * @param rest - Masked code after it.
+ * @returns `true` if the first argument is no title and the last one a reason.
+ */
+function isConditionalSkip(skip: string, rest: string): boolean {
+  if (!skip.endsWith(".skip(")) return false;
+  const args = argumentsOf(rest);
+
+  if (!args || args.length < 2) return false;
+
+  return !TITLE_START.test(args[0]) && MASKED_STRING.test(args.at(-1) ?? "");
+}
+
+/**
+ * Tells whether the code of a line skips a test and says neither why nor when.
  * @param scanned - The scanned line.
  * @param line - Raw source line, where the explanation may be anywhere.
  * @returns `true` if the skip is unexplained.
  */
 function takesSkippedTest(scanned: Scanned, line: string): boolean {
-  return SKIPPED.test(scanned.code) && !ISSUE.test(line) && !CONCESSION.test(line);
+  const { code } = scanned;
+  const bare = [...code.matchAll(SKIPPED_ALL)].some(
+    (match) => !isConditionalSkip(match[0], code.slice(match.index + match[0].length)),
+  );
+
+  return bare && !ISSUE.test(line) && !CONCESSION.test(line);
 }
 
 /**

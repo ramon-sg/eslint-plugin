@@ -32,7 +32,7 @@
     "eslint/no-inline-comments": [
       "error",
       {
-        "ignorePattern": "#\\d+|CONCESSION\\("
+        "ignorePattern": "#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b|CONCESSION\\("
       }
     ],
     "jsdoc/require-param": "error",

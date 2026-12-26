@@ -11,7 +11,7 @@ export const todoNeedsIssue: Rule.RuleModule = {
     schema: [],
     messages: {
       unexplained:
-        "Marker without an issue: write `TODO(#123): …` or `CONCESSION(<slug>)` on this line.",
+        "Marker without an issue: write `TODO(#123): …`, `TODO(ABC-123): …` or `CONCESSION(<slug>)` on this line.",
     },
   },
   /**

@@ -157,3 +157,63 @@ all("todo: a filename is not a pending item", null, [
 ]);
 
 all("todo: followed by a period", "todo", ["// TODO. later", "// TODO."]);
+
+all("disabled rule: @ts- directives take a reason after a space", null, [
+  "// @ts-expect-error the recipe has one egg too many",
+  "// @ts-ignore no types published",
+  "/* @ts-expect-error wrong upstream types */",
+  "{/* @ts-ignore old lib */}",
+  "// @ts-expect-error bad",
+]);
+
+all("disabled rule: punctuation, code or two letters are no reason", "disabled-rule", [
+  "// @ts-expect-error ---",
+  "// @ts-expect-error ok",
+  "// @ts-ignore 123 ...",
+  "/* @ts-ignore */",
+  "/* @ts-ignore */ call(value);",
+  "// eslint-disable-next-line no-console only output",
+  "x = 1  # noqa E501 long url",
+  "# rubocop:disable Metrics/AbcSize a table",
+  "f() //nolint errcheck",
+]);
+
+all("skipped test: conditional, with a reason", null, [
+  'test.skip(!printer.color, "needs a color printer");',
+  'test.skip(({ browserName }) => browserName === "webkit", "not in webkit");',
+  'test.skip(process.env.GPU !== "yes", `needs ${name}`);',
+  'test.describe.skip(isCI, "needs a GPU");',
+  'it.skip(isCI, "no network", );',
+  'test.skip(isCI /* slow */, "no network"); // flaky',
+]);
+
+all("skipped test: not a condition with a reason", "skipped-test", [
+  'it.skip("title", fn);',
+  "test.skip();",
+  "test.skip(condition);",
+  "test.skip(name, fn);",
+  'test.skip(condition, "");',
+  'test.skip("title", "not a reason");',
+  "test.skip(`title ${a}`, 'x');",
+  'test.skip(isCI, "a" + b);',
+  "test.skip(",
+  'test.todo(condition, "reason");',
+  'test.skip(isCI, "reason"); it.skip("title", fn);',
+  'it.skip("title", () => run(a, "b"));',
+]);
+
+all("an issue of another tracker explains as #n does", null, [
+  "// TODO(ABC-123): wait for the API",
+  "// TODO: later (ABC-123)",
+  "# FIXME(AB2-7)",
+  'it.skip("adds ABC-1", fn);',
+  "it.skip('adds', fn); // ABC-123",
+  "// eslint-disable-next-line no-console ABC-123",
+  "x = 1  # noqa ABC-123",
+]);
+
+all("not an issue id", "todo", [
+  "// TODO(abc-123): fix",
+  "// TODO(A-1): fix",
+  "// TODO: fix ABC-123",
+]);

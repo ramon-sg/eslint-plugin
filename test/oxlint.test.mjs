@@ -65,6 +65,17 @@ it.only("runs alone", () => {});
   "skip-concession.test.ts": skipped(
     'it.skip("waits", () => { // CONCESSION(slow-ci)',
   ),
+  "skip-conditional.test.ts": `/** @file A conditional skip. */
+import { test } from "@playwright/test";
+
+test.skip(
+  process.env.GPU !== "yes",
+  "needs a GPU",
+);
+`,
+  "inline-tracker.ts": `/** @file A trailing comment with an issue. */
+export const size = 1; // see ABC-123
+`,
   "inline.ts": `/** @file Trailing comments. */
 export const size = 1; // the size
 `,
@@ -137,7 +148,7 @@ describe("severities and layering", () => {
       "@stylistic/eslint-plugin": "5.10.0",
       "eslint-plugin-jsdoc": "65.4.2",
       eslint: "^9.0.0",
-      "eslint-plugin-sonarjs": "4.2.2",
+      "eslint-plugin-sonarjs": "4.2.3",
     });
     assert.equal(readJson("package.json").peerDependencies, undefined);
   });
@@ -295,6 +306,12 @@ describe("installed package", () => {
       assert.deepEqual(await lint(version, extending("base"), "inline.ts"), [
         "eslint(no-inline-comments)",
       ]);
+    });
+
+    test(`oxlint ${version}: a conditional skip and a tracker id are accepted`, async () => {
+      for (const file of ["skip-conditional.test.ts", "inline-tracker.ts"]) {
+        assert.deepEqual(await lint(version, extending("base"), file), [], file);
+      }
     });
 
     test(`oxlint ${version}: vitest leaves mocks without types alone`, async () => {

@@ -6,7 +6,7 @@ import { commentBlocks, DIRECTIVE_PATTERN, locOf } from "./comments.js";
 /** Regular expressions a comment inside a body may start with. */
 const DEFAULT_ALLOW = [
   "^\\s*(POR QUÉ|OJO|NOTA|WHY|NOTE):",
-  "^\\s*TODO\\(#\\d+\\)",
+  "^\\s*TODO\\((#\\d+|[A-Z][A-Z0-9]+-\\d+)\\)",
   "^\\s*(CONCESSION|STUB)\\([^)]*\\)",
 ];
 

@@ -1,0 +1,10 @@
+{
+  "plugins": [
+    "vitest"
+  ],
+  "rules": {
+    "vitest/no-focused-tests": "error",
+    "vitest/no-disabled-tests": "off",
+    "vitest/require-mock-type-parameters": "off"
+  }
+}

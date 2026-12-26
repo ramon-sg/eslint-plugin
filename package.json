@@ -1,0 +1,50 @@
+{
+  "name": "@ramon-sg/eslint-plugin",
+  "version": "0.1.0",
+  "description": "Lint rules against unexplained shortcuts, for ESLint 9 or 10 and Oxlint.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shortcuts": {
+      "types": "./dist/shortcuts.d.ts",
+      "default": "./dist/shortcuts.js"
+    },
+    "./oxlint/*.json": "./oxlint/*.json"
+  },
+  "files": [
+    "dist",
+    "oxlint"
+  ],
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ramon-sg/eslint-plugin.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test test/*.test.mjs",
+    "lint": "tsc && oxlint",
+    "prepublishOnly": "npm test && npm run lint"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@stylistic/eslint-plugin": "5.10.0",
+    "eslint": "^9.0.0 || ^10.0.0",
+    "eslint-plugin-jsdoc": "65.4.2",
+    "eslint-plugin-sonarjs": "4.2.3"
+  }
+}

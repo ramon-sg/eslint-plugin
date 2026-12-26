@@ -1,0 +1,371 @@
+{
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "promise",
+    "jsdoc"
+  ],
+  "jsPlugins": [
+    {
+      "name": "sonarjs",
+      "specifier": "./plugins/sonarjs.js"
+    },
+    {
+      "name": "@stylistic",
+      "specifier": "./plugins/stylistic.js"
+    },
+    {
+      "name": "jsdoc-js",
+      "specifier": "./plugins/jsdoc.js"
+    },
+    {
+      "name": "ramon-sg",
+      "specifier": "@ramon-sg/eslint-plugin"
+    }
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "eslint/no-inline-comments": [
+      "error",
+      {
+        "ignorePattern": "#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b|CONCESSION\\("
+      }
+    ],
+    "jsdoc/require-param": "error",
+    "jsdoc/require-param-description": "error",
+    "jsdoc/require-param-name": "error",
+    "jsdoc/require-returns": "error",
+    "jsdoc/require-returns-description": "error",
+    "jsdoc/require-throws-description": "error",
+    "jsdoc/check-tag-names": [
+      "error",
+      {
+        "typed": true
+      }
+    ],
+    "jsdoc/check-property-names": "error",
+    "jsdoc/no-blank-blocks": "error",
+    "jsdoc/empty-tags": "error",
+    "jsdoc-js/require-jsdoc": [
+      "error",
+      {
+        "enableFixer": false,
+        "checkConstructors": false,
+        "require": {
+          "FunctionDeclaration": true,
+          "ClassDeclaration": true
+        },
+        "contexts": [
+          "VariableDeclaration > VariableDeclarator > ArrowFunctionExpression",
+          "VariableDeclaration > VariableDeclarator > FunctionExpression",
+          "MethodDefinition:not([accessibility='private']):not([kind='constructor'])",
+          "TSInterfaceDeclaration",
+          "TSTypeAliasDeclaration"
+        ]
+      }
+    ],
+    "jsdoc-js/require-description": [
+      "error",
+      {
+        "exemptedBy": [
+          "file",
+          "inheritdoc",
+          "type"
+        ]
+      }
+    ],
+    "jsdoc-js/require-throws": "error",
+    "jsdoc-js/informative-docs": "error",
+    "jsdoc-js/no-types": "error",
+    "jsdoc-js/require-hyphen-before-param-description": "error",
+    "jsdoc-js/check-param-names": "error",
+    "jsdoc-js/require-file-overview": [
+      "error",
+      {
+        "tags": {
+          "file": {
+            "mustExist": true,
+            "preventDuplicates": true,
+            "initialCommentsOnly": true
+          }
+        }
+      }
+    ],
+    "@stylistic/padding-line-between-statements": [
+      "error",
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": "return"
+      },
+      {
+        "blankLine": "always",
+        "prev": "multiline-block-like",
+        "next": "*"
+      },
+      {
+        "blankLine": "always",
+        "prev": "multiline-const",
+        "next": "*"
+      },
+      {
+        "blankLine": "always",
+        "prev": "multiline-let",
+        "next": "*"
+      },
+      {
+        "blankLine": "always",
+        "prev": "function",
+        "next": "function"
+      }
+    ],
+    "eslint/no-lonely-if": "error",
+    "eslint/no-else-return": [
+      "error",
+      {
+        "allowElseIf": false
+      }
+    ],
+    "eslint/no-nested-ternary": "error",
+    "eslint/max-depth": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "eslint/complexity": [
+      "error",
+      {
+        "max": 15
+      }
+    ],
+    "unicorn/no-negated-condition": "error",
+    "sonarjs/cognitive-complexity": [
+      "error",
+      15
+    ],
+    "sonarjs/no-collapsible-if": "error",
+    "sonarjs/no-duplicate-string": [
+      "error",
+      {
+        "threshold": 3
+      }
+    ],
+    "eslint/no-magic-numbers": [
+      "error",
+      {
+        "ignore": [
+          -1,
+          0,
+          1,
+          2,
+          100,
+          1000
+        ],
+        "ignoreArrayIndexes": true,
+        "ignoreDefaultValues": true,
+        "ignoreEnums": true,
+        "ignoreNumericLiteralTypes": true,
+        "ignoreReadonlyClassProperties": true,
+        "ignoreTypeIndexes": true,
+        "ignoreClassFieldInitialValues": true
+      }
+    ],
+    "sonarjs/no-identical-functions": "error",
+    "sonarjs/no-all-duplicated-branches": "error",
+    "sonarjs/no-duplicated-branches": "error",
+    "sonarjs/no-identical-conditions": "error",
+    "sonarjs/prefer-single-boolean-return": "error",
+    "sonarjs/no-inverted-boolean-check": "error",
+    "sonarjs/no-redundant-boolean": "error",
+    "sonarjs/no-redundant-jump": "error",
+    "sonarjs/no-small-switch": "error",
+    "sonarjs/no-gratuitous-expressions": "error",
+    "sonarjs/no-element-overwrite": "error",
+    "sonarjs/no-ignored-exceptions": "error",
+    "sonarjs/no-dead-store": "error",
+    "eslint/max-params": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 100,
+        "skipBlankLines": true,
+        "skipComments": true,
+        "IIFEs": true
+      }
+    ],
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 400,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false
+        }
+      }
+    ],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "considerDefaultExhaustiveForUnions": true
+      }
+    ],
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/return-await": [
+      "error",
+      "in-try-catch"
+    ],
+    "typescript/require-await": "error",
+    "typescript/prefer-nullish-coalescing": [
+      "error",
+      {
+        "ignorePrimitives": {
+          "string": true,
+          "boolean": true
+        }
+      }
+    ],
+    "typescript/prefer-optional-chain": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unnecessary-template-expression": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-confusing-void-expression": [
+      "error",
+      {
+        "ignoreArrowShorthand": true
+      }
+    ],
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-unsafe-enum-comparison": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/prefer-includes": "error",
+    "typescript/prefer-string-starts-ends-with": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description"
+      }
+    ],
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "fixStyle": "separate-type-imports"
+      }
+    ],
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/array-type": [
+      "error",
+      {
+        "default": "array-simple"
+      }
+    ],
+    "typescript/no-inferrable-types": "error",
+    "eslint/eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "eslint/no-param-reassign": "error",
+    "eslint/prefer-const": "error",
+    "eslint/no-var": "error",
+    "eslint/curly": [
+      "error",
+      "multi-line"
+    ],
+    "eslint/no-console": [
+      "error",
+      {
+        "allow": [
+          "warn",
+          "error"
+        ]
+      }
+    ],
+    "eslint/no-throw-literal": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/no-useless-concat": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/object-shorthand": "error",
+    "eslint/prefer-template": "error",
+    "eslint/no-implicit-coercion": [
+      "error",
+      {
+        "allow": [
+          "!!"
+        ]
+      }
+    ],
+    "eslint/no-shadow": "error",
+    "eslint/no-self-compare": "error",
+    "eslint/radix": "error",
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "eslint/no-await-in-loop": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/throw-new-error": "error",
+    "unicorn/prefer-string-replace-all": "error",
+    "unicorn/prefer-optional-catch-binding": "error",
+    "unicorn/no-useless-undefined": [
+      "error",
+      {
+        "checkArguments": false
+      }
+    ],
+    "unicorn/no-array-sort": "error",
+    "unicorn/switch-case-braces": [
+      "error",
+      "avoid"
+    ],
+    "import/no-cycle": [
+      "error",
+      {
+        "ignoreTypes": true
+      }
+    ],
+    "import/no-duplicates": "error",
+    "import/no-self-import": "error",
+    "import/first": "error",
+    "import/no-mutable-exports": "error",
+    "import/no-default-export": "error",
+    "promise/catch-or-return": [
+      "error",
+      {
+        "allowFinally": true
+      }
+    ],
+    "promise/prefer-await-to-then": "error",
+    "ramon-sg/todo-needs-issue": "error",
+    "ramon-sg/disable-needs-reason": "error",
+    "ramon-sg/skipped-test-needs-issue": "error",
+    "ramon-sg/stub-header": "error"
+  }
+}
